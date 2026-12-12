@@ -12,9 +12,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from types import FrameType
+from typing import TYPE_CHECKING
 
 from pytest_lockstep import __version__
-from pytest_lockstep.errors import LockstepError
+from pytest_lockstep.errors import LockstepError, UsageError
+
+if TYPE_CHECKING:
+    from pytest_lockstep.engine import Report
 
 
 def _sigterm(signum: int, frame: FrameType | None) -> None:
@@ -109,11 +113,60 @@ def _check(args: argparse.Namespace) -> int:
         if args.verbose:
             print(f"lockstep: checking {getattr(entry, 'key', entry)}", file=sys.stderr)
 
+    writes = parse_writes(args.write)
     with Run(cwd, base=args.base, head=args.head, config=cfg) as run:
         result = check(run, plan_hook=progress)
-    color = not args.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    print(report.text(result, color=color), end="")
+        if args.emit_tests:
+            write_emitted(result, Path(args.emit_tests))
+    if args.verbose:
+        for r in result.results:
+            rejected = sum(r.rejected.values())
+            print(
+                f"lockstep: {r.entry.key}: {r.examples} examples, {rejected} rejected, "
+                f"{r.seconds:.2f} s",
+                file=sys.stderr,
+            )
+    data = report.to_json(result)
+    for fmt, path in writes:
+        text = json.dumps(data, indent=2) + "\n" if fmt == "json" else report.markdown(result)
+        try:
+            Path(path).write_text(text, encoding="utf-8")
+        except OSError as exc:
+            raise UsageError(f"can't write {path}: {exc}") from exc
+    if args.json:
+        print(json.dumps(data, indent=2))
+    else:
+        color = not args.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        print(report.text(result, color=color), end="")
     return exit_code(result.counts, cfg.fail_on)
+
+
+def parse_writes(values: list[str]) -> list[tuple[str, str]]:
+    out = []
+    for value in values:
+        fmt, sep, path = value.partition("=")
+        if not sep or fmt not in ("json", "markdown") or not path:
+            raise UsageError(f"--write takes json=PATH or markdown=PATH, not {value!r}")
+        out.append((fmt, path))
+    return out
+
+
+def write_emitted(result: Report, folder: Path) -> None:
+    """Write emitted tests (AC7.1) and record where each one went."""
+    from pytest_lockstep.emit import emit_tests
+    from pytest_lockstep.engine import resolve_class
+
+    files, status = emit_tests(result.results, result.base_sha, resolve_class)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, source in files.items():
+            (folder / name).write_text(source, encoding="utf-8")
+    except OSError as exc:
+        raise UsageError(f"can't write tests to {folder}: {exc}") from exc
+    for r in result.results:
+        written, reason = status.get(r.entry.key, (None, None))
+        r.emitted_test = str(folder / written) if written else None
+        r.no_test_reason = reason
 
 
 def main(argv: Sequence[str] | None = None) -> int:

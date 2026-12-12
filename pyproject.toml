@@ -54,7 +54,7 @@ ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/pytest_lockstep/protocol.py" = ["S301", "S403"]
-"tests/**" = ["S101", "S108", "S301", "S403", "PT012", "PT018"]
+"tests/**" = ["S101", "S102", "S108", "S301", "S307", "S403", "PT012", "PT018"]
 "tests/fixtures/**" = ["ALL"]
 
 [tool.mypy]
