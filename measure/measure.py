@@ -411,6 +411,9 @@ def markdown(data: dict[str, Any]) -> str:
                 f"- {name} `{x['sha'][:7]}` {subject}: **{x['status']}**"
                 + (f" ({detail})" if detail else "")
             )
+    notes = HERE / "notes.md"
+    if notes.exists():
+        out += ["", notes.read_text().rstrip()]
     return "\n".join(out) + "\n"
 
 

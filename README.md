@@ -179,7 +179,9 @@ Exit codes: 0 nothing reached `--fail-on`; 1 something did; 2 usage or configura
 
 ## Measured results
 
-Before 1.0.0, Lockstep is measured on refactor commits from 10 public Python libraries: how many functions it checks, how many differences it reports, whether every one reproduces, and how many are tool artifacts. The numbers go here and in [docs/MEASUREMENT.md](docs/MEASUREMENT.md). *Not measured yet.*
+Before 1.0.0, Lockstep is measured on refactor commits from 10 public Python libraries: how many functions it checks, how many differences it reports, whether every one reproduces, and how many are tool artifacts. Full numbers are in [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
+
+First run (Dec 12, 2026): 29 refactor commits picked, 15 had functions to check, 44 functions checked. 2 differences were reported, both reproduced, and both commits say they change behaviour on purpose ("Fix incorrect exception"). No crashes, and no workers left behind. **The launch gate hasn't passed yet**: it asks for 50 checked commits, and the selection rule finds only 29 candidates across these repos. Generator functions, the largest skip reason, aren't checked yet.
 
 ## License
 
