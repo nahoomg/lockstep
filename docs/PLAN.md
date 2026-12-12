@@ -19,22 +19,22 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Goal:** a public repo that lints, type-checks and tests green on Python 3.12–3.15 in CI, with the demo fixture in place and its premise proven: the fixture's own tests pass on both versions.
 
 **Tasks**
-- [ ] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in docs/SPEC.md with the values from `gh api user`.
-- [ ] Check prerequisites and record the versions in PROGRESS: `git --version`, `python3 --version` (3.12 or later), `uv --version`, `gh auth status`.
+- [x] Record the SPEC §11 decisions on main as `docs: resolve open decisions` (first-session prompt), before creating the repo. Replace `<owner>` and `<owner-name>` in docs/SPEC.md with the values from `gh api user`.
+- [x] Check prerequisites and record the versions in PROGRESS: `git --version`, `python3 --version` (3.12 or later), `uv --version`, `gh auth status`.
 - [ ] Create the repo: `gh repo create lockstep --public --source . --remote origin --push` (or the name confirmed in the first session).
 - [ ] Allow merge commits only: `gh repo edit --enable-merge-commit --enable-squash-merge=false --enable-rebase-merge=false --delete-branch-on-merge`.
 - [ ] `git switch -c phase-0-scaffold`
-- [ ] `pyproject.toml` exactly as SPEC §8.3, `Makefile` as §8.4, `.github/workflows/ci.yml` as §8.5. Run `uv lock` and commit `uv.lock`.
-- [ ] Package skeleton in `src/pytest_lockstep/`:
+- [x] `pyproject.toml` exactly as SPEC §8.3, `Makefile` as §8.4, `.github/workflows/ci.yml` as §8.5. Run `uv lock` and commit `uv.lock`.
+- [x] Package skeleton in `src/pytest_lockstep/`:
   - `__init__.py` with `__version__ = "0.1.0"` and nothing else, plus `py.typed` and `__main__.py`;
   - `errors.py`: `LockstepError` with `UsageError` (2), `GitError` (3) and `InternalError` (4), each carrying its exit code (§4.9);
   - `cli.py`: argparse with `--version`, which prints `lockstep 0.1.0`. Subcommands are registered as later phases add them. An unknown subcommand exits 2 with argparse's usage error;
   - `plugin.py`: a module docstring only. The `pytest11` entry point in §8.3 must resolve from the start; Phase 6 fills it in.
-- [ ] The demo fixture, exactly as SPEC §12.1: `src/pytest_lockstep/demo_fixture/{common,base,head}/…`, each file name ending in `.txt`.
-- [ ] `scripts/dev-demo-repo.sh DEST`: builds the demo repo from the fixture files (common and base, commit, then head, commit) with the identities and fixed dates of §4.8. It's for manual verification until Phase 6 adds `lockstep demo`.
-- [ ] `tests/support.py` with `make_repo(tmp_path, commits)` (§9.1) and `make_demo_repo(tmp_path)`, and `tests/conftest.py` with `pytest_plugins = ["pytester"]`.
-- [ ] `tests/test_fixture.py::test_fixture_tests_pass_on_both_versions`: build the demo repo, then run its tests with pytest in a subprocess against each version, with that version's `src` on `PYTHONPATH`. Both must report 3 passed. This proves the premise: the fixture's tests miss both changes.
-- [ ] Docs and repo files:
+- [x] The demo fixture, exactly as SPEC §12.1: `src/pytest_lockstep/demo_fixture/{common,base,head}/…`, each file name ending in `.txt`.
+- [x] `scripts/dev-demo-repo.sh DEST`: builds the demo repo from the fixture files (common and base, commit, then head, commit) with the identities and fixed dates of §4.8. It's for manual verification until Phase 6 adds `lockstep demo`.
+- [x] `tests/support.py` with `make_repo(tmp_path, commits)` (§9.1) and `make_demo_repo(tmp_path)`, and `tests/conftest.py` with `pytest_plugins = ["pytester"]`.
+- [x] `tests/test_fixture.py::test_fixture_tests_pass_on_both_versions`: build the demo repo, then run its tests with pytest in a subprocess against each version, with that version's `src` on `PYTHONPATH`. Both must report 3 passed. This proves the premise: the fixture's tests miss both changes.
+- [x] Docs and repo files:
   - LICENSE: MIT, 2026, with the name from `gh api user`
   - README stub: a one-sentence pitch and status "in development"
   - CONTRIBUTING.md
@@ -79,11 +79,11 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F1, §4.1, §4.2 (`paths`, `exclude`, `ignore`), §4.4 (scan JSON), §6.1, §6.2, §6.3.
 
 **Tasks**
-- [ ] `gitx.py`: a runner with the §6.1 environment and timeout, and `toplevel`, `rev_parse`, `merge_base`, `diff_names` (with `-z`), `show`, `worktree_add`, `worktree_remove` and `worktree_prune`. Failures raise `GitError`.
-- [ ] `engine.Run`: a context manager that creates the temp directory, resolves base and head (AC1.1), adds the worktrees (AC1.2) and always removes them. The CLI turns SIGTERM into `SystemExit` (§6.1).
-- [ ] `config.py`, first part: `paths` (with the AC6.2 default), `exclude`, `ignore` and `tests`, read from `[tool.lockstep]`. Validation comes in Phase 5.
-- [ ] `changes.py` (pure): fingerprints, the walk, top-level names, dependents, checkability, and entries with `key`, `file`, `line`, `status`, `reason` and `detail`.
-- [ ] `cli scan`, with text output and `--json`.
+- [x] `gitx.py`: a runner with the §6.1 environment and timeout, and `toplevel`, `rev_parse`, `merge_base`, `diff_names` (with `-z`), `show`, `worktree_add`, `worktree_remove` and `worktree_prune`. Failures raise `GitError`.
+- [x] `engine.Run`: a context manager that creates the temp directory, resolves base and head (AC1.1), adds the worktrees (AC1.2) and always removes them. The CLI turns SIGTERM into `SystemExit` (§6.1).
+- [x] `config.py`, first part: `paths` (with the AC6.2 default), `exclude`, `ignore` and `tests`, read from `[tool.lockstep]`. Validation comes in Phase 5.
+- [x] `changes.py` (pure): fingerprints, the walk, top-level names, dependents, checkability, and entries with `key`, `file`, `line`, `status`, `reason` and `detail`.
+- [x] `cli scan`, with text output and `--json`.
 
 **Acceptance criteria:** AC1.1–AC1.8, AC6.2.
 
@@ -118,12 +118,12 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F2, AC4.8, §6.4, §6.5, §6.7, §9.2.
 
 **Tasks**
-- [ ] `protocol.py`: frames, the 64 MiB limit, and payload `dumps` and `loads`.
-- [ ] `canon.py`: canonical trees (the §6.7 table, depth and node limits, cycles) and `compare` (floats, dicts with `order-only`, outcomes, the three `exceptions` modes, mutations).
-- [ ] `sandbox.py`: the worker environment builder, and the audit hook with arming, blocked events, path checks and `SideEffectBlocked`.
-- [ ] `worker.py`: the startup sequence of §6.4, and `hello`, `load` (with the AC2.6 root check) and `call` (seeding, `SIGALRM`, outcome, mutation, `too-large`).
-- [ ] `pool.py`: start (process group, log file, temp `cwd` and `HOME`), `call` with deadline, kill, restart and load replay, crash handling, `close()`, and the PID hook for tests.
-- [ ] The `tests/fixtures/fx/` modules of §9.2, and the `no_orphans` fixture in `tests/conftest.py`.
+- [x] `protocol.py`: frames, the 64 MiB limit, and payload `dumps` and `loads`.
+- [x] `canon.py`: canonical trees (the §6.7 table, depth and node limits, cycles) and `compare` (floats, dicts with `order-only`, outcomes, the three `exceptions` modes, mutations).
+- [x] `sandbox.py`: the worker environment builder, and the audit hook with arming, blocked events, path checks and `SideEffectBlocked`.
+- [x] `worker.py`: the startup sequence of §6.4, and `hello`, `load` (with the AC2.6 root check) and `call` (seeding, `SIGALRM`, outcome, mutation, `too-large`).
+- [x] `pool.py`: start (process group, log file, temp `cwd` and `HOME`), `call` with deadline, kill, restart and load replay, crash handling, `close()`, and the PID hook for tests.
+- [x] The `tests/fixtures/fx/` modules of §9.2, and the `no_orphans` fixture in `tests/conftest.py`.
 
 **Acceptance criteria:** AC2.1–AC2.8, plus the float and dict rules of AC4.8 at the level of `canon.compare`.
 
@@ -158,9 +158,9 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F3, §6.3, §6.6.
 
 **Tasks**
-- [ ] `harvest.py` (pure), as §6.6.2, with the caps of AC3.3.
-- [ ] `strategies.py`: importing the head function with the `sys.modules` cleanup and root check of §6.6.1; signature and hints; strategies per parameter (§6.6.3); `self` from `st.builds` for methods; class methods and static methods; the pickling check (§6.6.4); and the reasons `no-hints`, `unresolvable-hints` and `cannot-build-inputs`.
-- [ ] `docs/adr/0003-inputs-from-hints-and-test-literals.md`.
+- [x] `harvest.py` (pure), as §6.6.2, with the caps of AC3.3.
+- [x] `strategies.py`: importing the head function with the `sys.modules` cleanup and root check of §6.6.1; signature and hints; strategies per parameter (§6.6.3); `self` from `st.builds` for methods; class methods and static methods; the pickling check (§6.6.4); and the reasons `no-hints`, `unresolvable-hints` and `cannot-build-inputs`.
+- [x] `docs/adr/0003-inputs-from-hints-and-test-literals.md`.
 
 **Acceptance criteria:** AC3.1–AC3.5.
 
@@ -190,10 +190,10 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F4, AC5.1, §4.1, §6.7, §6.8, §6.9, §12.
 
 **Tasks**
-- [ ] `engine.py`: the per-function loop with the §6.8 settings and property, confirmation reruns, rejection counting, the verdict mapping, the budget, and `Run` driving scan, workers and functions in key order.
-- [ ] `report.py`: the text report of §4.1, with the wording rule of AC5.5.
-- [ ] `cli check`, with the text report. Exit 1 when any function is `changed`, otherwise 0; the other `--fail-on` modes come in Phase 5.
-- [ ] `tests/test_e2e.py::test_e2e_demo_fixture`: steps 1–4 and 6–8 of §12.2. Step 5 (emitted tests) arrives in Phase 5.
+- [x] `engine.py`: the per-function loop with the §6.8 settings and property, confirmation reruns, rejection counting, the verdict mapping, the budget, and `Run` driving scan, workers and functions in key order.
+- [x] `report.py`: the text report of §4.1, with the wording rule of AC5.5.
+- [x] `cli check`, with the text report. Exit 1 when any function is `changed`, otherwise 0; the other `--fail-on` modes come in Phase 5.
+- [x] `tests/test_e2e.py::test_e2e_demo_fixture`: steps 1–4 and 6–8 of §12.2. Step 5 (emitted tests) arrives in Phase 5.
 
 **Acceptance criteria:** AC4.1–AC4.8, AC5.1.
 
@@ -230,12 +230,12 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F5–F7, §4.2, §4.4, §4.5, §4.6, §4.9.
 
 **Tasks**
-- [ ] `report.py`: JSON schema 1 (§4.4), Markdown (§4.5) and the dependency warning (AC5.6).
-- [ ] `cli`: `--write`, `--json`, `--fail-on`, `--function`, `--max-examples`, `--timeout`, `--budget`, `--no-color` and `-v`, with the exit codes of §4.9.
-- [ ] `config.py`: all of `[tool.lockstep]`, with validation (AC6.1).
-- [ ] `emit.py` (pure), wired to `--emit-tests`.
-- [ ] Step 5 of the end-to-end test.
-- [ ] `docs/adr/0004-emitted-tests-pin-base-behaviour.md`.
+- [x] `report.py`: JSON schema 1 (§4.4), Markdown (§4.5) and the dependency warning (AC5.6).
+- [x] `cli`: `--write`, `--json`, `--fail-on`, `--function`, `--max-examples`, `--timeout`, `--budget`, `--no-color` and `-v`, with the exit codes of §4.9.
+- [x] `config.py`: all of `[tool.lockstep]`, with validation (AC6.1).
+- [x] `emit.py` (pure), wired to `--emit-tests`.
+- [x] Step 5 of the end-to-end test.
+- [x] `docs/adr/0004-emitted-tests-pin-base-behaviour.md`.
 
 **Acceptance criteria:** AC5.2–AC5.6, AC6.1, AC7.1–AC7.3.
 
@@ -271,10 +271,10 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F8–F9, §4.3, §4.8.
 
 **Tasks**
-- [ ] `plugin.py`: the options, a session-level collector and items (with `tryfirst=True`), lazy session state, teardown in `pytest_sessionfinish`, and `LockstepOrderWarning`. Without `--lockstep`, no engine module is imported.
-- [ ] `demo.py`: `build_repo(dest)` through `gitx`, with the fixed identities and dates of §4.8, the `demo` command, and the expected-result check of AC9.2.
-- [ ] Make `tests/support.make_demo_repo` call `demo.build_repo`. Delete `scripts/dev-demo-repo.sh`, and point CONTRIBUTING at `lockstep demo --keep` instead.
-- [ ] Check the wheel: `uv build`, then confirm with `python -m zipfile -l dist/*.whl` that it holds `pytest_lockstep/demo_fixture/head/src/shop/pricing.py.txt` and `pytest_lockstep/py.typed`.
+- [x] `plugin.py`: the options, a session-level collector and items (with `tryfirst=True`), lazy session state, teardown in `pytest_sessionfinish`, and `LockstepOrderWarning`. Without `--lockstep`, no engine module is imported.
+- [x] `demo.py`: `build_repo(dest)` through `gitx`, with the fixed identities and dates of §4.8, the `demo` command, and the expected-result check of AC9.2.
+- [x] Make `tests/support.make_demo_repo` call `demo.build_repo`. Delete `scripts/dev-demo-repo.sh`, and point CONTRIBUTING at `lockstep demo --keep` instead.
+- [x] Check the wheel: `uv build`, then confirm with `python -m zipfile -l dist/*.whl` that it holds `pytest_lockstep/demo_fixture/head/src/shop/pricing.py.txt` and `pytest_lockstep/py.typed`.
 
 **Acceptance criteria:** AC8.1–AC8.3, AC9.1–AC9.3.
 
@@ -304,10 +304,10 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §3.2 F10, §3.3, §4.7, §7, §12.3.
 
 **Tasks**
-- [ ] `action.yml` (composite), `scripts/action-install.sh` and `scripts/action-run.sh`, as §4.7, with inputs passed only through `env:`.
-- [ ] `tests/test_action_scripts.py`: run `action-run.sh` with a stub `PYTHON` (a script that writes canned JSON and Markdown reports and exits 1) and a stub `gh` on `PATH`, using temp files for `GITHUB_STEP_SUMMARY` and `GITHUB_OUTPUT`.
+- [x] `action.yml` (composite), `scripts/action-install.sh` and `scripts/action-run.sh`, as §4.7, with inputs passed only through `env:`.
+- [x] `tests/test_action_scripts.py`: run `action-run.sh` with a stub `PYTHON` (a script that writes canned JSON and Markdown reports and exits 1) and a stub `gh` on `PATH`, using temp files for `GITHUB_STEP_SUMMARY` and `GITHUB_OUTPUT`.
 - [ ] The playground (§12.3). Ask the human before creating `<owner>/lockstep-playground`. Push the fixture's base commit with the §4.7 workflow pinned to this branch's SHA, open a PR with the head commit, then push a second commit. Record the run URL and the comment URL in PROGRESS.
-- [ ] README: the pitch; a spot for the demo GIF; a quickstart (install, `lockstep demo`, `lockstep check`, `pytest --lockstep`, the Action YAML); how it works, with the §5 diagram; what it checks and what it doesn't (§3.3, §7); the comparison rules in brief; limitations; a "Measured results" section for Phase 8; the license.
+- [x] README: the pitch; a spot for the demo GIF; a quickstart (install, `lockstep demo`, `lockstep check`, `pytest --lockstep`, the Action YAML); how it works, with the §5 diagram; what it checks and what it doesn't (§3.3, §7); the comparison rules in brief; limitations; a "Measured results" section for Phase 8; the license.
 - [ ] Ask the human to record the demo GIF of `lockstep demo` (for example with `vhs` or asciinema and `agg`) and save it as `docs/demo.gif`.
 
 **Acceptance criteria:** AC10.1–AC10.4. The README has every section listed above, and `bash -n` passes on both scripts.
@@ -337,11 +337,11 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Cites:** SPEC §8.6, §9.3, §10.
 
 **Tasks**
-- [ ] Confirm or replace each of the 10 repos in §9.3: it needs typed, mostly pure functions and refactor commits. Write `measure/repos.toml`.
-- [ ] `measure/measure.py`, as §9.3, with a `--summary` flag that prints the counts and a final gate line, `PASS` or `FAIL`.
+- [x] Confirm or replace each of the 10 repos in §9.3: it needs typed, mostly pure functions and refactor commits. Write `measure/repos.toml`.
+- [x] `measure/measure.py`, as §9.3, with a `--summary` flag that prints the counts and a final gate line, `PASS` or `FAIL`.
 - [ ] Run it. Ask the human to label each reproduced finding as a real behaviour change or a tool artifact. Fix each artifact with a test, or document it, and rerun until the gate passes. Write `docs/MEASUREMENT.md` and fill the README's "Measured results" section.
 - [ ] For each real behaviour change in someone's library, draft an upstream issue in `measure/out/issues/` for the human to review and file. Never file it yourself.
-- [ ] Anything else the runs exposed (timeouts, import quirks) gets a test named after the criterion it protects.
+- [x] Anything else the runs exposed (timeouts, import quirks) gets a test named after the criterion it protects.
 - [ ] Version 1.0.0: `__version__`, `pyproject.toml`, and a `## [1.0.0] - <date>` CHANGELOG section. Add `test_version_matches_pyproject`.
 - [ ] `.github/workflows/release.yml`, as §8.6. Create the `pypi` environment with `gh api -X PUT "repos/{owner}/{repo}/environments/pypi"`, and confirm with the human that the PyPI pending publisher exists (§10).
 - [ ] Push, open the PR, and wait for CI.
