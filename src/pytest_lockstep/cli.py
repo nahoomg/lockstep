@@ -29,6 +29,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"lockstep {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
+    chk = sub.add_parser("check", help="run base and head on the same inputs and compare")
+    _add_refs(chk)
+    chk.add_argument("--function", action="append", metavar="GLOB", help="only these keys")
+    chk.add_argument("--max-examples", type=int, metavar="N")
+    chk.add_argument("--timeout", type=float, metavar="SECONDS")
+    chk.add_argument("--budget", type=float, metavar="SECONDS")
+    chk.add_argument("--fail-on", choices=("changed", "order", "never"))
+    chk.add_argument("--emit-tests", metavar="DIR")
+    chk.add_argument("--write", action="append", default=[], metavar="FORMAT=PATH")
+    chk.add_argument("--json", action="store_true", help="print the JSON report")
+    chk.add_argument("--no-color", action="store_true")
+    chk.add_argument("-v", "--verbose", action="store_true")
+
     scan = sub.add_parser("scan", help="list changed functions without running any code")
     _add_refs(scan)
     scan.add_argument("--json", action="store_true", help="print JSON instead of text")
@@ -64,6 +77,45 @@ def _scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def exit_code(verdict_counts: dict[str, int], fail_on: str) -> int:
+    """SPEC §4.9."""
+    if fail_on == "never":
+        return 0
+    if verdict_counts["changed"]:
+        return 1
+    if fail_on == "order" and verdict_counts["order-only"]:
+        return 1
+    return 0
+
+
+def _check(args: argparse.Namespace) -> int:
+    import os
+
+    from pytest_lockstep import gitx, report
+    from pytest_lockstep.config import load
+    from pytest_lockstep.engine import Run, check
+
+    cwd = Path.cwd()
+    cfg = load(gitx.toplevel(cwd)).with_overrides(
+        paths=tuple(args.paths) if args.paths else None,
+        functions=tuple(args.function) if args.function else None,
+        max_examples=args.max_examples,
+        timeout=args.timeout,
+        budget=args.budget,
+        fail_on=args.fail_on,
+    )
+
+    def progress(entry: object) -> None:
+        if args.verbose:
+            print(f"lockstep: checking {getattr(entry, 'key', entry)}", file=sys.stderr)
+
+    with Run(cwd, base=args.base, head=args.head, config=cfg) as run:
+        result = check(run, plan_hook=progress)
+    color = not args.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    print(report.text(result, color=color), end="")
+    return exit_code(result.counts, cfg.fail_on)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     try:
@@ -81,6 +133,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         if args.command == "scan":
             return _scan(args)
+        if args.command == "check":
+            return _check(args)
         parser.print_usage(sys.stderr)
         return 2
     except LockstepError as exc:
