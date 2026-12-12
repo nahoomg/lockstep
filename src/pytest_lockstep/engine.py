@@ -519,3 +519,20 @@ def check(
         warnings=warnings,
         seconds=time.perf_counter() - started,
     )
+
+
+def resolve_class(qualified: str) -> Any:
+    """A class by qualified name, from modules already imported in this process."""
+    parts = qualified.split(".")
+    for i in range(len(parts) - 1, 0, -1):
+        module = sys.modules.get(".".join(parts[:i]))
+        if module is None:
+            continue
+        obj: Any = module
+        try:
+            for attr in parts[i:]:
+                obj = getattr(obj, attr)
+        except AttributeError:
+            return None
+        return obj
+    return None
