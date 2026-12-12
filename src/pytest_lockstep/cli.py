@@ -46,6 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
     chk.add_argument("--no-color", action="store_true")
     chk.add_argument("-v", "--verbose", action="store_true")
 
+    demo = sub.add_parser("demo", help="build a small repo with a refactor and check it")
+    demo.add_argument("--keep", action="store_true", help="keep the demo repo")
+
     scan = sub.add_parser("scan", help="list changed functions without running any code")
     _add_refs(scan)
     scan.add_argument("--json", action="store_true", help="print JSON instead of text")
@@ -141,6 +144,30 @@ def _check(args: argparse.Namespace) -> int:
     return exit_code(result.counts, cfg.fail_on)
 
 
+def _demo(args: argparse.Namespace) -> int:
+    import os
+    import shutil
+
+    from pytest_lockstep import report
+    from pytest_lockstep.demo import YOUR_TURN, reproduced, run_demo
+
+    result, folder = run_demo()
+    try:
+        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        print(report.text(result, color=color), end="")
+        print()
+        print(YOUR_TURN)
+        if args.keep:
+            print(f"The demo repo is in {folder / 'shop'}")
+    finally:
+        if not args.keep:
+            shutil.rmtree(folder, ignore_errors=True)
+    if not reproduced(result):
+        print("lockstep: the demo didn't reproduce; please open an issue", file=sys.stderr)
+        return 4
+    return 0
+
+
 def parse_writes(values: list[str]) -> list[tuple[str, str]]:
     out = []
     for value in values:
@@ -188,6 +215,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _scan(args)
         if args.command == "check":
             return _check(args)
+        if args.command == "demo":
+            return _demo(args)
         parser.print_usage(sys.stderr)
         return 2
     except LockstepError as exc:
