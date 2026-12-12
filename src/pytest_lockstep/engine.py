@@ -444,65 +444,61 @@ def check_function(
     return result
 
 
-def check(
-    run: Run,
-    entries: list[Entry] | None = None,
-    plan_hook: Callable[[Entry], None] | None = None,
-    drop_foreign: bool = True,
-) -> Report:
-    """Check every entry of the run, one function at a time in key order (AC4.7)."""
-    from pytest_lockstep.strategies import Skip, build_plan, import_head
+class Checker:
+    """Checks entries one at a time, owning the worker pools (one per import root)."""
 
-    started = time.perf_counter()
-    cfg = run.cfg
-    if entries is None:
-        entries = run.scan()
-    if cfg.functions:
-        entries = [e for e in entries if any(fnmatch.fnmatchcase(e.key, g) for g in cfg.functions)]
-    sources = run.test_sources()
-    head_roots = [run.import_root("head", r) for r in run.roots]
-    base_roots = [run.import_root("base", r) for r in run.roots]
-    top = top_level_names(head_roots + base_roots)
-    pools: dict[str, Pool] = {}
-    results: list[Result] = []
-    saved_path = list(sys.path)
-    try:
-        for entry in sorted(entries, key=lambda e: e.key):
-            if not entry.checkable:
-                results.append(Result.skipped(entry, entry.reason or "ignored", entry.detail))
-                continue
-            if time.perf_counter() - started > cfg.budget:
-                results.append(
-                    Result.skipped(entry, "budget", f"the {cfg.budget:g} s budget ran out")
-                )
-                continue
-            root = root_for(entry.file, run.roots) or "."
-            if plan_hook is not None:
-                plan_hook(entry)
-            try:
-                raw, owner = import_head(entry, run.import_root("head", root), top, drop_foreign)
-                plan = build_plan(entry, raw, owner, sources)
-            except Skip as skip:
-                results.append(Result.skipped(entry, skip.reason, skip.detail))
-                continue
-            if root not in pools:
-                pools[root] = Pool(
-                    run.tmp / f"pool-{len(pools)}",
-                    {"base": run.import_root("base", root), "head": run.import_root("head", root)},
-                    cfg.env,
-                )
-            results.append(check_function(entry, plan, pools[root], cfg, top))
-    finally:
-        for p in pools.values():
+    def __init__(self, run: Run, drop_foreign: bool = True) -> None:
+        self.run = run
+        self.drop_foreign = drop_foreign
+        self.pools: dict[str, Pool] = {}
+        self._sources: list[str] | None = None
+        roots = [run.import_root(side, r) for side in ("head", "base") for r in run.roots]
+        self.top = top_level_names(roots)
+        self._saved_path = list(sys.path)
+
+    @property
+    def sources(self) -> list[str]:
+        if self._sources is None:
+            self._sources = self.run.test_sources()
+        return self._sources
+
+    def check_entry(self, entry: Entry) -> Result:
+        from pytest_lockstep.strategies import Skip, build_plan, import_head
+
+        if not entry.checkable:
+            return Result.skipped(entry, entry.reason or "ignored", entry.detail)
+        run = self.run
+        root = root_for(entry.file, run.roots) or "."
+        try:
+            raw, owner = import_head(
+                entry, run.import_root("head", root), self.top, self.drop_foreign
+            )
+            plan = build_plan(entry, raw, owner, self.sources)
+        except Skip as skip:
+            return Result.skipped(entry, skip.reason, skip.detail)
+        if root not in self.pools:
+            self.pools[root] = Pool(
+                run.tmp / f"pool-{len(self.pools)}",
+                {"base": run.import_root("base", root), "head": run.import_root("head", root)},
+                run.cfg.env,
+            )
+        return check_function(entry, plan, self.pools[root], run.cfg, self.top)
+
+    def close(self) -> None:
+        for p in self.pools.values():
             p.close()
-        sys.path[:] = saved_path
+        self.pools.clear()
+        sys.path[:] = self._saved_path
 
+
+def build_report(run: Run, results: list[Result], seconds: float) -> Report:
     warnings = []
     if run.dependencies_changed():
         warnings.append(
             "Dependency files differ between base and head; both versions ran against "
             "the dependencies installed now."
         )
+    cfg = run.cfg
     return Report(
         base_ref=run.base,
         base_sha=run.base_sha,
@@ -517,8 +513,38 @@ def check(
         },
         results=results,
         warnings=warnings,
-        seconds=time.perf_counter() - started,
+        seconds=seconds,
     )
+
+
+def check(
+    run: Run,
+    entries: list[Entry] | None = None,
+    plan_hook: Callable[[Entry], None] | None = None,
+    drop_foreign: bool = True,
+) -> Report:
+    """Check every entry of the run, one function at a time in key order (AC4.7)."""
+    started = time.perf_counter()
+    cfg = run.cfg
+    if entries is None:
+        entries = run.scan()
+    if cfg.functions:
+        entries = [e for e in entries if any(fnmatch.fnmatchcase(e.key, g) for g in cfg.functions)]
+    checker = Checker(run, drop_foreign)
+    results: list[Result] = []
+    try:
+        for entry in sorted(entries, key=lambda e: e.key):
+            if entry.checkable and time.perf_counter() - started > cfg.budget:
+                results.append(
+                    Result.skipped(entry, "budget", f"the {cfg.budget:g} s budget ran out")
+                )
+                continue
+            if entry.checkable and plan_hook is not None:
+                plan_hook(entry)
+            results.append(checker.check_entry(entry))
+    finally:
+        checker.close()
+    return build_report(run, results, time.perf_counter() - started)
 
 
 def resolve_class(qualified: str) -> Any:
