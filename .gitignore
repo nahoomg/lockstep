@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+dist/
+build/
+*.egg-info/
+
+# Local agent state and the handoff file
+.claude/state/
+.claude/settings.local.json
+handoff.md
+
+# Phase 8 measurement scratch (results go in docs/MEASUREMENT.md)
+/measure/cache/
+/measure/out/
+
+# Secrets
+.env
+.env.*
