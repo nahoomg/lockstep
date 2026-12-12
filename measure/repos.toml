@@ -1,0 +1,52 @@
+# Repositories for the false-alarm measurement (SPEC §9.3).
+#
+# Each entry: `name` (the cache directory), `url`, optional `extras` to install,
+# and optional `paths` (import roots, as in [tool.lockstep] paths).
+#
+# Checked Dec 12, 2026 against the §9.3 selection rule (subjects starting with
+# "refactor", topped up with "simplify" / "clean up", last 24 months):
+#   packaging 12+13, more-itertools 1+12, humanize 2+1, idna 1+2, inflect 0+2,
+#   boltons 0+1, markdown-it-py 0+1, dateutil, markupsafe, python-semver,
+#   tomli, tomlkit and mdformat 0+0.
+# The rule yields about 30 commits across all of them, short of the gate's 50:
+# see docs/MEASUREMENT.md.
+
+[[repo]]
+name = "packaging"
+url = "https://github.com/pypa/packaging"
+
+[[repo]]
+name = "more-itertools"
+url = "https://github.com/more-itertools/more-itertools"
+
+[[repo]]
+name = "humanize"
+url = "https://github.com/python-humanize/humanize"
+
+[[repo]]
+name = "idna"
+url = "https://github.com/kjd/idna"
+
+[[repo]]
+name = "inflect"
+url = "https://github.com/jaraco/inflect"
+
+[[repo]]
+name = "boltons"
+url = "https://github.com/mahmoud/boltons"
+
+[[repo]]
+name = "markdown-it-py"
+url = "https://github.com/executablebooks/markdown-it-py"
+
+[[repo]]
+name = "python-semver"
+url = "https://github.com/python-semver/python-semver"
+
+[[repo]]
+name = "tomli"
+url = "https://github.com/hukkin/tomli"
+
+[[repo]]
+name = "markupsafe"
+url = "https://github.com/pallets/markupsafe"

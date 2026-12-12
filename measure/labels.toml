@@ -1,0 +1,11 @@
+# The human's labels for reproduced findings (SPEC §9.3).
+#
+# One key per finding, "<repo>/<short sha>/<function key>", with the value
+# "real" (a real behaviour change) or "artifact" (a tool artifact, such as a
+# comparison rule that's too strict). `measure.py --summary` lists unlabelled
+# findings, and the gate fails while any remain.
+#
+# Example:
+# "packaging/1a2b3c4/packaging.version:Version.__init__" = "real"
+
+[labels]
