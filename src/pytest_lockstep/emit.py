@@ -155,6 +155,23 @@ def tree_source(tree: Any, imports: _Imports, resolve: Resolver) -> tuple[str, s
     raise NotEmittable(f"a {tag} value isn't a literal")
 
 
+# The canonical tree merges these types (SPEC §6.7), so the base value may be any of
+# them: `type(result) is int` would fail on base for an int subclass, and `is set` for
+# a frozenset. Each check still rejects what the comparison rejects (True for 1, 1.0
+# for 1).
+_FAMILIES = {
+    "int": "isinstance(result, int) and not isinstance(result, bool)",
+    "float": "isinstance(result, float)",
+    "str": "isinstance(result, str)",
+    "bytes": "isinstance(result, bytes | bytearray | memoryview)",
+    "set": "isinstance(result, set | frozenset)",
+}
+
+
+def _type_check(type_expr: str) -> str:
+    return _FAMILIES.get(type_expr, f"type(result) is {type_expr}")
+
+
 def _call_parts(result: Result, imports: _Imports) -> tuple[str, list[str]]:
     """(call target, rendered arguments). A method's test needs ``self`` to be emittable."""
     diff = result.difference
@@ -198,8 +215,11 @@ def test_function(result: Result, imports: _Imports, resolve: Resolver) -> list[
         lines += _wrap("result = ", target, args, "    ")
         if expected == "None":
             lines.append("    assert result is None")
+        elif type_expr == "dict":
+            # The comparison takes any mapping as a dict (SPEC §6.7).
+            lines.append(f"    assert dict(result.items()) == {expected}")
         else:
-            lines.append(f"    assert type(result) is {type_expr}")
+            lines.append(f"    assert {_type_check(type_expr)}")
             lines.append(f"    assert result == {expected}")
     elif kind == "raise":
         module, _, exc_name = diff.base[1].rpartition(".")

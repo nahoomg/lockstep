@@ -325,7 +325,8 @@ def test_ac7_1_one_file_per_module() -> None:
     assert "from pkg.a import f, g" in a
     assert (
         "def test_f_matches_base() -> None:\n    result = f(x=1)\n"
-        "    assert type(result) is int\n    assert result == 1\n" in a
+        "    assert isinstance(result, int) and not isinstance(result, bool)\n"
+        "    assert result == 1\n" in a
     )
     b = files["test_lockstep_pkg_b.py"]
     assert "import pytest" in b
@@ -381,3 +382,38 @@ def test_emit_pins_exact_types() -> None:
     namespace["g"] = head_g
     with pytest.raises(AssertionError):
         namespace["test_g_matches_base"]()
+
+
+class _MyInt(int):
+    pass
+
+
+def test_ac7_3_emitted_tests_pass_on_base_for_merged_types() -> None:
+    """The canonical tree merges frozenset into set, mappings into dict and int
+    subclasses into int (§6.7), so the emitted test can't pin `type(result) is set`:
+    it has to pass on the base value it came from, and still fail on the head value."""
+    from collections import OrderedDict
+
+    from pytest_lockstep.canon import canonical
+
+    cases = {
+        "f": (frozenset({1}), {2}),
+        "g": (OrderedDict(a=1), {"a": 2}),
+        "h": (_MyInt(3), 3.0),
+        "k": (b"x", "x"),
+    }
+    results = [
+        result_for(f"m:{name}", ("return", canonical(base)), ("return", canonical(head)))
+        for name, (base, head) in cases.items()
+    ]
+    files, status = emit_tests(results, "abc", lambda name: None)
+    assert all(status[f"m:{name}"][0] for name in cases), status
+    source = files["test_lockstep_m.py"].replace("from m import f, g, h, k", "")
+    for name, (base, head) in cases.items():
+        namespace: dict[str, Any] = {}
+        exec(source, namespace)
+        namespace[name] = lambda value=base: value
+        namespace[f"test_{name}_matches_base"]()
+        namespace[name] = lambda value=head: value
+        with pytest.raises(AssertionError):
+            namespace[f"test_{name}_matches_base"]()
