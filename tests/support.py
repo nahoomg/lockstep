@@ -71,9 +71,10 @@ def fixture_files(part: str) -> dict[str, str]:
 
 
 def make_demo_repo(tmp_path: Path, name: str = "demo") -> Path:
-    """The demo repo of SPEC §12.1: base commit, then head commit."""
-    base = {**fixture_files("common"), **fixture_files("base")}
-    return make_repo(tmp_path, [base, fixture_files("head")], name=name)
+    """The demo repo of SPEC §12.1, built the way ``lockstep demo`` builds it."""
+    from pytest_lockstep.demo import build_repo
+
+    return build_repo(tmp_path / name)
 
 
 def checkout_state(repo: Path) -> dict[str, str]:
