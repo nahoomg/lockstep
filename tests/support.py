@@ -74,3 +74,19 @@ def make_demo_repo(tmp_path: Path, name: str = "demo") -> Path:
     """The demo repo of SPEC §12.1: base commit, then head commit."""
     base = {**fixture_files("common"), **fixture_files("base")}
     return make_repo(tmp_path, [base, fixture_files("head")], name=name)
+
+
+def checkout_state(repo: Path) -> dict[str, str]:
+    """Everything AC1.3 says Lockstep must leave untouched."""
+    hooks = repo / ".git" / "hooks"
+    return {
+        "head": git(repo, "rev-parse", "HEAD"),
+        "symbolic": git(repo, "symbolic-ref", "-q", "HEAD"),
+        "index": git(repo, "ls-files", "-s"),
+        "status": git(repo, "status", "--porcelain=v2", "--untracked-files=all"),
+        "stash": git(repo, "stash", "list"),
+        "refs": git(repo, "show-ref"),
+        "hooks": "\n".join(sorted(p.name for p in hooks.iterdir())) if hooks.is_dir() else "",
+        "config": (repo / ".git" / "config").read_text(),
+        "worktrees": git(repo, "worktree", "list", "--porcelain"),
+    }
