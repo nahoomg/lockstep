@@ -33,7 +33,7 @@ The second user is a reviewer in CI. The GitHub Action posts the same findings a
 - **AC1.1** `--base auto` resolves to `git merge-base HEAD origin/HEAD` when `origin/HEAD` exists, otherwise `git merge-base HEAD main`, otherwise it exits 3 with "pass --base". An explicit ref is resolved with `git rev-parse --verify <ref>^{commit}`; a bad ref exits 3.
 - **AC1.2** The base tree, and the head tree when `--head REF` is given, are created with `git worktree add --detach` under Lockstep's temp directory, outside the repository. They're removed when the run ends: normally, on an error, or on SIGINT or SIGTERM. `git worktree list` is the same before and after.
 - **AC1.3** No Lockstep command changes the user's checkout. HEAD, the index, `git status --porcelain=v2`, `git stash list`, every ref, hooks and config are identical before and after.
-- **AC1.4** Changed files are the `.py` files that `git diff --name-only -z <base> [<head>]` reports under an import root, minus the `exclude` globs (§4.2). A file present in only one version produces `new` or `removed` entries, not checks.
+- **AC1.4** Changed files are the `.py` files that `git diff --name-only -z <base> [<head>]` reports under an import root, plus, when head is the working tree, untracked `.py` files from `git ls-files --others --exclude-standard -z`, minus the `exclude` globs (§4.2). A file present in only one version produces `new` or `removed` entries, not checks.
 - **AC1.5** A function is changed when its fingerprint differs: the `ast.dump(..., include_attributes=False)` of its definition, with a leading docstring removed. Edits to docstrings, comments or formatting alone are not changes.
 - **AC1.6** A function with an unchanged fingerprint is a dependent when its body loads, by name, a module-level name of the same module that changed: a changed function, or a top-level assignment, import or class whose statement fingerprint changed. Its entry names the changed name ("uses `_PRICE`, which changed").
 - **AC1.7** Every entry gets a checkability result before any project code runs. Entries that can't be checked get one of these reason codes: `async`, `generator`, `property`, `nested`, `overload`, `signature-changed`, `new`, `removed`, `ignored`, `syntax-error` (§6.2).
@@ -54,13 +54,13 @@ The second user is a reviewer in CI. The GitHub Action posts the same findings a
 - **AC3.2** Methods get `self` from `st.builds(<head class>)`. Class methods and static methods get no generated first argument.
 - **AC3.3** The harvest reads the test files of both versions (the `tests` setting, §4.2). For each call to the function's name, written `name(...)` or `obj.name(...)`, it takes every argument that `ast.literal_eval` accepts. A call whose required arguments are all literal becomes an explicit example, up to 50 per function. Every literal also joins its parameter's value pool, up to 100 values per parameter.
 - **AC3.4** A `str` parameter whose pool holds strings also draws from `st.text` over the characters seen in those strings, plus `0123456789-+., ` when any of them contains a digit, with `max_size=12`.
-- **AC3.5** Hints that can't be evaluated give `unresolvable-hints`. A type `st.from_type` can't build gives `cannot-build-inputs`, naming the type. An example that can't be pickled is rejected, and when every example is rejected for that reason the function is `unpicklable-input`.
+- **AC3.5** Hints that can't be evaluated give `unresolvable-hints`. A type `st.from_type` can't build gives `cannot-build-inputs`, naming the type. An example that can't be pickled in the parent, or can't be unpickled in a worker (for example, a class that exists only in head), is rejected as `unpicklable`; it never becomes a `raise` outcome. When every example is rejected for that reason, or it's the most common rejection (AC4.4), the function is `unpicklable-input`.
 
 **F4. The differential check** (§6.7, §6.8)
 - **AC4.1** Each example goes to both workers. Outcomes compare by the rules of §6.7: return values as canonical trees, raised exceptions by qualified type (with `exceptions = "type"`), and argument mutations by the same rules as return values.
 - **AC4.2** For the demo fixture (§12), `shop.pricing:parse_price` is `changed`: base returns an `int` and head raises `ValueError`, on an input that contains `-`. `shop.cart:cart_total` is `changed`, with a base result exactly 1 higher than head's. `shop.pricing:format_price` is `same` after at least 100 examples.
 - **AC4.3** A candidate difference is confirmed by running the same example twice more on both sides. If either side's outcome changes between runs, the example counts as nondeterministic and is rejected. Three or more nondeterministic examples skip the function as `nondeterministic`.
-- **AC4.4** A one-sided `timeout`, `blocked` or `crash`, where one side has a normal outcome and the other doesn't, is a difference once confirmed; the confirmation reruns use twice the timeout. When both sides are non-normal, the example is rejected. When at least 20 examples ran and more than half were rejected, the function is skipped as `side-effects`, `timeouts` or `crashes`, whichever was most common.
+- **AC4.4** A one-sided `timeout`, `blocked` or `crash`, where one side has a normal outcome and the other doesn't, is a difference once confirmed; the confirmation reruns use twice the timeout. When both sides are non-normal, the example is rejected. A `too-large` outcome on either side rejects the example. When at least 20 examples were tried and more than half were rejected, the function is skipped by the most common rejection: blocked → `side-effects`, timeout → `timeouts`, crash → `crashes`, unpicklable → `unpicklable-input`, too-large → `too-large` (ties in that order).
 - **AC4.5** The reported counterexample is the shrunk one: the arguments of the last failing call Hypothesis makes, which is its replay of the minimal example.
 - **AC4.6** Hypothesis runs with `derandomize=True`, so two runs on the same commits report the same counterexamples. A test runs the demo twice and compares the JSON reports, ignoring timings.
 - **AC4.7** Functions are checked one at a time, in key order. Once `budget` seconds have passed, the remaining functions are skipped as `budget`.
@@ -80,12 +80,12 @@ The second user is a reviewer in CI. The GitHub Action posts the same findings a
 
 **F7. Emitted regression tests** (§4.6)
 - **AC7.1** `--emit-tests DIR` writes one file per module that has a `changed` function, `DIR/test_lockstep_<module with dots as underscores>.py`, replacing earlier output for that module.
-- **AC7.2** A test is emitted only when every argument and the base outcome are emittable (§4.6). Otherwise the report says "no test emitted" and why.
+- **AC7.2** A test is emitted only when every argument and the base outcome are emittable (§4.6), and the difference isn't only in argument mutation. Otherwise the report says "no test emitted" and why.
 - **AC7.3** For the demo fixture, the emitted tests pass on the base tree and fail on the head tree, for both changed functions. The test runs pytest on each tree.
 
 **F8. pytest plugin** (§4.3)
 - **AC8.1** Without `--lockstep`, the plugin adds nothing and imports none of Lockstep's engine modules. A `pytester` test checks `sys.modules`.
-- **AC8.2** `pytest --lockstep[=REF]` adds one item per scan entry, with node ID `lockstep::<key>`. Changed functions fail with their counterexample, skipped ones show as skipped with their reason, and `order-only` passes with a `LockstepOrderWarning`.
+- **AC8.2** `pytest --lockstep [--lockstep-base REF]` adds one item per scan entry, with node ID `lockstep::<key>`. Changed functions fail with their counterexample, skipped ones show as skipped with their reason, and `order-only` passes with a `LockstepOrderWarning`.
 - **AC8.3** `-k` and `-m` select Lockstep items like any other test. Workers and worktrees are created once per session and cleaned up at the end of it.
 
 **F9. Demo** (§4.8)
@@ -132,7 +132,7 @@ lockstep --version
 
 The text report for the demo looks like this (SHAs differ):
 ```text
-Lockstep 1.0.0: base 3f1c2ab, head 9e47d10 (3 changed functions)
+Lockstep 1.0.0: base 3f1c2ab, head 9e47d10 (3 functions checked)
 
 CHANGED  shop.cart:cart_total  src/shop/cart.py:13
   cart_total(lines=[Line(sku='', unit_cents=1, quantity=1)], discount_percent=10)
@@ -165,7 +165,7 @@ ignore = []              # key globs never checked, for example "shop.legacy:*"
 
 ### 4.3 pytest plugin
 - Entry point: `[project.entry-points.pytest11] lockstep = "pytest_lockstep.plugin"`.
-- Options: `--lockstep[=REF]` (the base, default `auto`; head is always the working tree), `--lockstep-max-examples N` and `--lockstep-emit DIR`. Everything else comes from `[tool.lockstep]`.
+- Options: `--lockstep` (a flag), `--lockstep-base REF` (default `auto`; head is always the working tree), `--lockstep-max-examples N` and `--lockstep-emit DIR`. The base is a separate option so `pytest --lockstep tests/` can't read `tests/` as a ref. Everything else comes from `[tool.lockstep]`.
 - Items hang under a session-level collector named `lockstep`, with node IDs `lockstep::<key>`.
 - The scan and both workers are created on the first Lockstep item that runs, and torn down in `pytest_sessionfinish`.
 
@@ -190,7 +190,7 @@ ignore = []              # key globs never checked, for example "shop.legacy:*"
       "reason": null,
       "detail": null,
       "examples": 111,
-      "rejected": {"timeout": 0, "blocked": 0, "crash": 0, "nondeterministic": 0, "unpicklable": 0},
+      "rejected": {"timeout": 0, "blocked": 0, "crash": 0, "too-large": 0, "nondeterministic": 0, "unpicklable": 0},
       "counterexample": {
         "call": "parse_price(text='-0')",
         "base": {"kind": "return", "repr": "0"},
@@ -219,7 +219,7 @@ ignore = []              # key globs never checked, for example "shop.legacy:*"
 ### 4.6 Emitted regression tests
 - The file starts with `# Generated by Lockstep 1.0.0 from base <short sha>.` and `# These tests pin the behaviour from before the change. If the change was intended, update or delete them on purpose.`
 - One test per changed function, `test_<qualname with dots as underscores>_matches_base`, importing the function from its module.
-- If base returned `v`: `assert parse_price('-0') == 0`. If base raised `E`: `with pytest.raises(E):` around the call, importing `E` from its module unless it's a builtin.
+- If base returned `v`: `result = parse_price('-0')`, then `assert type(result) is int` and `assert result == 0`, so `True` against `1` or `1` against `1.0` still fails. If base raised `E`: `with pytest.raises(E) as excinfo:` around the call, then `assert type(excinfo.value) is E`, so a subclass raised by head still fails. `E` is imported from its module unless it's a builtin.
 - Emittable values: anything whose `repr` round-trips through `ast.literal_eval` to an equal value, and dataclass instances with the default `repr` whose fields are emittable (their class gets imported). A method's test is emitted only when `self` is such a dataclass.
 - Lockstep formats the code itself, with lines up to 100 characters; it doesn't depend on a formatter in the user's environment.
 
@@ -230,10 +230,12 @@ Its steps call two scripts and pass every input through `env:`. An input is neve
 
 **`scripts/action-install.sh`** (`set -euo pipefail`): `"$PYTHON" -m pip install --quiet "$GITHUB_ACTION_PATH"`, then `"$PYTHON" -m pytest_lockstep --version`.
 
+The steps' `env:` also passes `GH_TOKEN: ${{ github.token }}`, `PR_NUMBER: ${{ github.event.pull_request.number }}` and `EVENT_NAME: ${{ github.event_name }}`.
+
 **`scripts/action-run.sh`** (`set -euo pipefail`):
 1. If `EVENT_NAME` is `pull_request_target`, print `::error::Lockstep runs the pull request's code. Use it on pull_request, never on pull_request_target.` and exit 2.
 2. If `BASE_SHA` or `HEAD_SHA` is empty, print `::error::Lockstep needs a pull_request event, or base and head inputs.` and exit 2.
-3. Run `"$PYTHON" -m pytest_lockstep check --base "$BASE_SHA" --head "$HEAD_SHA" --fail-on "$FAIL_ON" --write json="$RUNNER_TEMP/lockstep.json" --write markdown="$RUNNER_TEMP/lockstep.md" $EXTRA_ARGS` with `set +e` around it, and keep its exit code. `EXTRA_ARGS` is deliberately unquoted: it's the workflow author's input, split into words.
+3. Replace `BASE_SHA` with `git merge-base "$BASE_SHA" "$HEAD_SHA"` when that succeeds: `pull_request.base.sha` is the base branch's tip, and diffing against it would blame the PR for later commits on the base branch. Then run `"$PYTHON" -m pytest_lockstep check --base "$BASE_SHA" --head "$HEAD_SHA" --fail-on "$FAIL_ON" --write json="$RUNNER_TEMP/lockstep.json" --write markdown="$RUNNER_TEMP/lockstep.md" $EXTRA_ARGS` with `set +e` around it, and keep its exit code. `EXTRA_ARGS` is deliberately unquoted: it's the workflow author's input, split into words.
 4. If the JSON report exists: append the Markdown report to `$GITHUB_STEP_SUMMARY`, and write `verdict=<verdict>` (read with `jq -r .verdict`) to `$GITHUB_OUTPUT`.
 5. If `COMMENT` is `true` and `PR_NUMBER` is set, post the comment:
    1. Find the newest comment whose body starts with `<!-- lockstep-report -->`: `gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.body | startswith("<!-- lockstep-report -->")) | .id' | tail -n 1`.
@@ -259,7 +261,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -e . pytest
-      - uses: <owner>/lockstep@v1.0.0
+      - uses: nahoomg/lockstep@v1.0.0
 ```
 The job installs the project's dependencies itself, as for its normal tests. `fetch-depth: 0` makes the base commit available for the worktree.
 
@@ -331,7 +333,7 @@ The flow for one function: `engine` gets entries from `changes`. For a checkable
 - The repository is `git rev-parse --show-toplevel` from the current directory. Not a repository: exit 3.
 - `auto` base: AC1.1.
 - The run's temp directory is `tempfile.mkdtemp(prefix="lockstep-")`. It holds `base/`, `head/` (only with `--head REF`), `logs/`, and one directory per worker.
-- Worktrees: `git worktree add --detach --quiet <tmp>/base <sha>`; removal is `git worktree remove --force <path>` followed by `git worktree prune`. At startup the run calls `git worktree prune`, which drops entries left by crashed runs whose directories are gone.
+- Worktrees: `git -c core.hooksPath=/dev/null worktree add --detach --quiet <tmp>/base <sha>` with `GIT_LFS_SKIP_SMUDGE=1`, so the repository's post-checkout hook and LFS downloads never run; removal is `git worktree remove --force <path>` followed by `git worktree prune`. At startup the run calls `git worktree prune`, which drops entries left by crashed runs whose directories are gone.
 - The CLI turns SIGTERM into `SystemExit`, so `finally` blocks clean up on SIGTERM as on Ctrl-C. The plugin cleans up in `pytest_sessionfinish`.
 
 ### 6.2 Changed functions, dependents and checkability
@@ -364,7 +366,7 @@ All reasons a function can be skipped, as used in reports:
 | `cannot-build-inputs` | `st.from_type` can't build a parameter's type; the message names it |
 | `unpicklable-input` | every example was rejected because it couldn't be pickled |
 | `nondeterministic` | AC4.3, or Hypothesis raised `Flaky` or `FlakyFailure` |
-| `side-effects`, `timeouts`, `crashes` | AC4.4 |
+| `side-effects`, `timeouts`, `crashes`, `too-large` | AC4.4 |
 | `budget` | AC4.7 |
 
 ### 6.4 Workers and the protocol
@@ -389,6 +391,7 @@ All reasons a function can be skipped, as used in reports:
 - Blocked when the path resolves outside the worker's temp directory: `open` with a write mode (`w`, `a`, `x` or `+`) or write flags (`O_WRONLY`, `O_RDWR`, `O_APPEND`, `O_CREAT`, `O_TRUNC`); `os.remove`, `os.rename`, `os.rmdir`, `os.mkdir`, `os.chmod`, `os.chown`, `os.truncate`, `os.symlink`, `os.link`; `shutil.rmtree`, `shutil.copyfile`, `shutil.move`. Relative paths resolve against the worker's working directory; a file descriptor argument is allowed.
 - On a blocked event the hook records it in a module-level variable and raises `SideEffectBlocked`, a `BaseException` subclass. The worker turns either signal into a `blocked` outcome.
 - This is a detector, not a security boundary: C extensions, `ctypes` and file descriptors opened earlier bypass audit hooks. The README and §7 say so.
+- The parent is not guarded. It imports head modules (running their import-time code) and builds inputs (running constructors such as `__init__` and `__post_init__`) in the user's own environment. Only the calls being compared run in workers.
 
 ### 6.6 Inputs
 **6.6.1 The head function.** The parent puts the head import root at `sys.path[0]`, imports the module, applies the root check, and resolves the qualname with a `getattr` chain (keeping the class for methods). It reads `inspect.signature(fn)` and `typing.get_type_hints(fn)`. Before importing, it drops from `sys.modules` every module named `<top>` or `<top>.…` whose file isn't under the head root, so a module imported earlier from another tree can't stand in for head. This matters in Lockstep's own tests, which build many repos in one process. In the pytest plugin, head is the working tree the session already imported from, so nothing is dropped.
@@ -470,6 +473,7 @@ After `@given` returns or raises:
 - Lockstep runs the project's code from two refs. That needs the same trust as running its test suite.
 - In GitHub Actions it runs only on `pull_request`. The script refuses `pull_request_target` (AC10.3), and the README explains why.
 - Workers get the scrubbed environment and the audit hook of §6.5, and a temp `HOME` and working directory. The hook detects side effects; it doesn't contain hostile code.
+- The parent process imports head modules and builds inputs without the guard (§6.5), so import-time code and constructors run unguarded, as they would in the test suite.
 - Lockstep unpickles only data its own processes produced (examples from the parent, replies from workers) over private pipes. It never unpickles anything from disk or the network.
 - It never touches the user's checkout (AC1.3). Worktrees live only under the run's temp directory.
 - Lockstep makes no network calls of its own: no telemetry, no update checks.
@@ -509,7 +513,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "<owner-name>" }]
+authors = [{ name = "nahom" }]
 keywords = ["pytest", "hypothesis", "refactoring", "differential-testing", "ai-agents"]
 classifiers = [
   "Framework :: Pytest",
@@ -524,8 +528,8 @@ classifiers = [
 dependencies = ["hypothesis>=6.173", "pytest>=9.2"]
 
 [project.urls]
-Homepage = "https://github.com/<owner>/lockstep"
-Issues = "https://github.com/<owner>/lockstep/issues"
+Homepage = "https://github.com/nahoomg/lockstep"
+Issues = "https://github.com/nahoomg/lockstep/issues"
 
 [project.scripts]
 lockstep = "pytest_lockstep.cli:main"
@@ -685,7 +689,7 @@ jobs:
 - The end-to-end test (§12.2) runs in CI on every Python version.
 
 ### 9.2 Worker fixtures
-`tests/fixtures/fx/a/fx/` and `tests/fixtures/fx/b/fx/` hold two versions of a module with functions that: write a file outside the temp directory; open a socket; loop forever; print a lot; catch the block and carry on; mutate their argument; use seeded `random`; use `time.time()`; crash with `os._exit(3)`; and return objects with private attributes that differ between versions. Two more fixtures exercise AC2.6: a `.pth`-style path entry, and a meta-path finder, each pointing the base worker at the head tree.
+`tests/fixtures/fx/a/fx/` and `tests/fixtures/fx/b/fx/` hold two versions of a module with functions that: write a file outside the temp directory; open a socket; loop forever; print a lot; catch the block and carry on; mutate their argument; use seeded `random`; use `time.time_ns()`; crash with `os._exit(3)`; and return objects with private attributes that differ between versions. Two more fixtures exercise AC2.6: a `.pth`-style path entry, and a meta-path finder, each pointing the base worker at the head tree.
 
 ### 9.3 False-alarm measurement (the launch gate)
 `measure/repos.toml` lists 10 repositories, and `measure/measure.py` (development only, not in the wheel) does this:
@@ -697,7 +701,7 @@ jobs:
 
 The human labels every reproduced finding as a real behaviour change or a tool artifact, such as a comparison rule that's too strict. Artifacts get fixed or documented before launch.
 
-**Gate:** every finding reproduces, and artifacts are at most 2% of findings (with fewer than 50 findings, at most one).
+**Gate:** at least 50 commits were checked (not `env-failed`), every finding reproduces, and artifacts are at most 2% of findings (with fewer than 50 findings, at most one).
 
 Starting list, not yet checked: `pypa/packaging`, `python-semver/python-semver`, `python-humanize/humanize`, `more-itertools/more-itertools`, `hukkin/tomli`, `kjd/idna`, `pallets/markupsafe`, `jaraco/inflect`, `dateutil/dateutil`, `mahmoud/boltons`. Phase 8 confirms that each has typed, mostly pure functions and refactor commits, or replaces it.
 
@@ -706,15 +710,17 @@ Starting list, not yet checked: `pypa/packaging`, `python-semver/python-semver`,
 - Then: `lockstep demo`, then `lockstep check` in a repo with a change, or `pytest --lockstep`.
 - GitHub Action: §4.7.
 - Release (Phase 8): the tag `v1.0.0` triggers `release.yml`, which builds with `uv build`, publishes with trusted publishing, and creates the GitHub release from the CHANGELOG section.
-- PyPI pending publisher, added by the human before Phase 8: PyPI → Account settings → Publishing → Add a new pending publisher, with PyPI project name `pytest-lockstep`, owner `<owner>`, repository name `lockstep`, workflow name `release.yml`, and environment name `pypi`. The session creates the GitHub environment with `gh api -X PUT repos/<owner>/lockstep/environments/pypi`.
+- PyPI pending publisher, added by the human before Phase 8: PyPI → Account settings → Publishing → Add a new pending publisher, with PyPI project name `pytest-lockstep`, owner `nahoomg`, repository name `lockstep`, workflow name `release.yml`, and environment name `pypi`. The session creates the GitHub environment with `gh api -X PUT repos/nahoomg/lockstep/environments/pypi`.
 
-## 11. Decisions to confirm in the first session
-1. **Names.** Product Lockstep; PyPI distribution `pytest-lockstep`, free on PyPI on Dec 12, 2026 (`lockstep` itself is taken by an empty 0.0.1 placeholder); import package `pytest_lockstep`; CLI `lockstep`; repo `<owner>/lockstep`. Check that the repo name is free under your account. If either name is taken, the fallback is `lockstep-check`, which was also free on Dec 12.
-2. **GitHub owner and visibility.** The owner comes from `gh api user --jq .login`. Replace every `<owner>` in this spec with it, and `<owner-name>` with `gh api user --jq '.name // .login'`. The repo is public.
+## 11. Decisions (resolved Dec 12, 2026)
+1. **Names.** Product Lockstep; PyPI distribution `pytest-lockstep`, free on PyPI on Dec 12, 2026 (`lockstep` itself is taken by an empty 0.0.1 placeholder); import package `pytest_lockstep`; CLI `lockstep`; repo `nahoomg/lockstep`. Check that the repo name is free under your account. If either name is taken, the fallback is `lockstep-check`, which was also free on Dec 12.
+2. **GitHub owner and visibility.** The owner comes from `gh api user --jq .login`. Replace every `nahoomg` in this spec with it, and `nahom` with `gh api user --jq '.name // .login'`. The repo is public.
 3. **Publishing.** Either trusted publishing to PyPI in Phase 8 (needs the pending publisher in §10), or GitHub releases only. A pytest plugin is much less useful without PyPI.
 4. **Defaults.** `max_examples = 200`, `timeout = 2.0`, `budget = 300`, `fail_on = "changed"`, `exceptions = "type"`, `float_rel_tol = 1e-9`. Confirm or change them.
-5. **Playground repo** for Phase 7's Action test: `<owner>/lockstep-playground`, public, archived after launch.
+5. **Playground repo** for Phase 7's Action test: `nahoomg/lockstep-playground`, public, archived after launch.
 6. **Measurement repos** (§9.3): keep the starting list or name others.
+
+Resolved: names kept (both still free on PyPI on Dec 12, 2026); owner `nahoomg`, author name `nahom`, the repo already exists and is public; trusted publishing to PyPI; defaults kept; playground `nahoomg/lockstep-playground`; the starting measurement list, confirmed in Phase 8. Development runs in a Claude Code cloud session, which pushes only to its assigned branch and uses `gh api` instead of `gh pr`; PLAN's git steps are adapted accordingly (PROGRESS records each deviation).
 
 ## 12. End-to-end verification scenario
 
@@ -857,4 +863,4 @@ If the final strategies shrink `parse_price` to a different minimal negative inp
 8. `no_orphans` passes.
 
 ### 12.3 The Action on the playground repo (manual, Phase 7)
-Push the fixture's base commit to `<owner>/lockstep-playground` main with the usage workflow from §4.7, pointing at `<owner>/lockstep@<the Phase 7 branch SHA>`. Then open a PR with the head commit. Expect a failing job, the report in the job summary, and one PR comment listing both changed functions. Push a second commit to the PR and check that the same comment is updated, not duplicated.
+Push the fixture's base commit to `nahoomg/lockstep-playground` main with the usage workflow from §4.7, pointing at `nahoomg/lockstep@<the Phase 7 branch SHA>`. Then open a PR with the head commit. Expect a failing job, the report in the job summary, and one PR comment listing both changed functions. Push a second commit to the PR and check that the same comment is updated, not duplicated.

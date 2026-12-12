@@ -35,7 +35,7 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 - [ ] `tests/support.py` with `make_repo(tmp_path, commits)` (§9.1) and `make_demo_repo(tmp_path)`, and `tests/conftest.py` with `pytest_plugins = ["pytester"]`.
 - [ ] `tests/test_fixture.py::test_fixture_tests_pass_on_both_versions`: build the demo repo, then run its tests with pytest in a subprocess against each version, with that version's `src` on `PYTHONPATH`. Both must report 3 passed. This proves the premise: the fixture's tests miss both changes.
 - [ ] Docs and repo files:
-  - LICENSE: MIT, 2027, with the name from `gh api user`
+  - LICENSE: MIT, 2026, with the name from `gh api user`
   - README stub: a one-sentence pitch and status "in development"
   - CONTRIBUTING.md
   - CHANGELOG.md: Keep a Changelog, with an `Unreleased` section
@@ -200,7 +200,7 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Tests to add:**
 - `test_ac4_1_exceptions_compare_by_type`
 - `test_ac4_2_demo_fixture_verdicts`
-- `test_ac4_3_nondeterministic_function_skipped`: the `time.time()` fixture
+- `test_ac4_3_nondeterministic_function_skipped`: the `time.time_ns()` fixture (`time.time()` is a float near 1.8e9, so `rel_tol=1e-9` treats calls within 1.8 s as equal)
 - `test_ac4_4_one_sided_timeout_is_a_change`: head loops forever on one input
 - `test_ac4_4_side_effects_skip`: the file-writing fixture
 - `test_ac4_5_counterexample_is_shrunk`: for `f(x: int)` that changed only for `x >= 10`, the counterexample is `f(x=10)`
@@ -280,7 +280,7 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 
 **Tests to add:**
 - `test_ac8_1_inactive_without_flag`
-- `test_ac8_2_items_per_entry`: with `pytester`, the demo repo and `--lockstep=HEAD~1`, expect 4 passed (the repo's 3 tests and `format_price`) and 2 failed
+- `test_ac8_2_items_per_entry`: with `pytester`, the demo repo and `--lockstep --lockstep-base HEAD~1`, expect 4 passed (the repo's 3 tests and `format_price`) and 2 failed
 - `test_ac8_2_order_only_warns`
 - `test_ac8_3_k_selects_lockstep_items`, `test_ac8_3_session_cleanup_leaves_no_orphans`
 - `test_ac9_1_demo_prints_report`, `test_ac9_2_demo_exit_codes`, `test_ac9_3_demo_under_60_seconds`
@@ -288,7 +288,7 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 **Verification (expected output)**
 - `make check`: exits 0.
 - `time uv run lockstep demo; echo "exit $?"`: the report, `exit 0`, well under 30 seconds.
-- `uv run lockstep demo --keep`, then in the printed directory: `uv run --project "$OLDPWD" pytest --lockstep=HEAD~1 -q -o pythonpath=src`: 2 failed, 4 passed.
+- `uv run lockstep demo --keep`, then in the printed directory: `uv run --project "$OLDPWD" pytest --lockstep --lockstep-base HEAD~1 -q -o pythonpath=src`: 2 failed, 4 passed.
 
 **Planned commits**
 1. `feat(plugin): add --lockstep items for changed functions`
