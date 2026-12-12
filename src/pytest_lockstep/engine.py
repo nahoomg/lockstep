@@ -141,6 +141,25 @@ class Run:
     def scan(self) -> list[Entry]:
         return find_entries(self.collect_changes(), self.cfg.ignore)
 
+    def test_sources(self) -> list[str]:
+        """Test files of both versions, for the harvest (AC3.3)."""
+        sources: list[str] = []
+        for tree in (self.base_tree, self.head_tree):
+            for rel in self.cfg.tests:
+                folder = tree / rel
+                if folder.is_file() and folder.suffix == ".py":
+                    files = [folder]
+                elif folder.is_dir():
+                    files = sorted(folder.rglob("*.py"))
+                else:
+                    continue
+                for file in files:
+                    try:
+                        sources.append(file.read_text(encoding="utf-8", errors="replace"))
+                    except OSError:
+                        continue
+        return sources
+
     def dependencies_changed(self) -> bool:
         """AC5.6: a dependency file differs between base and head."""
         for path in self.changed_paths:
