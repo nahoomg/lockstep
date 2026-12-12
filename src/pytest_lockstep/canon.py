@@ -1,0 +1,250 @@
+"""Canonical value trees and the comparison rules of SPEC §6.7. Standard library only.
+
+A tree is made of leaves (``None``, ``int``, ``str``, ``bytes``) and tagged tuples
+whose first item names the node. Lists appear only inside tagged nodes.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import enum
+import math
+import re
+import types
+from typing import Any
+
+MAX_DEPTH = 50
+MAX_NODES = 100_000
+
+SAME = "same"
+ORDER_ONLY = "order-only"
+CHANGED = "changed"
+_RANK = {SAME: 0, ORDER_ONLY: 1, CHANGED: 2}
+
+NORMAL_KINDS = ("return", "raise")
+
+_ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
+_OPAQUE = (
+    type,
+    types.FunctionType,
+    types.BuiltinFunctionType,
+    types.MethodType,
+    types.ModuleType,
+    types.CodeType,
+    types.FrameType,
+    types.GeneratorType,
+)
+
+
+class TooLarge(Exception):
+    def __init__(self, nodes: int) -> None:
+        super().__init__(f"more than {MAX_NODES} nodes")
+        self.nodes = nodes
+
+
+def qualified_name(tp: type) -> str:
+    return f"{tp.__module__}.{tp.__qualname__}"
+
+
+def worst(*results: str) -> str:
+    return max(results, key=_RANK.__getitem__, default=SAME)
+
+
+def _safe_repr(value: object) -> str:
+    try:
+        text = repr(value)
+    except Exception as exc:  # a user __repr__ can raise anything
+        text = f"<repr raised {type(exc).__name__}>"
+    return _ADDRESS.sub("", text)
+
+
+def _public_attrs(value: object) -> list[tuple[str, object]] | None:
+    names: dict[str, object] = {}
+    has = False
+    try:
+        d = object.__getattribute__(value, "__dict__")
+    except AttributeError:
+        d = None
+    if isinstance(d, dict):
+        has = True
+        names.update({k: v for k, v in d.items() if isinstance(k, str)})
+    for klass in type(value).__mro__:
+        slots = klass.__dict__.get("__slots__")
+        if slots is None:
+            continue
+        has = True
+        for slot in (slots,) if isinstance(slots, str) else slots:
+            if slot in ("__dict__", "__weakref__") or slot in names:
+                continue
+            try:
+                names[slot] = object.__getattribute__(value, slot)
+            except AttributeError:
+                continue
+    if not has:
+        return None
+    return sorted((k, v) for k, v in names.items() if not k.startswith("_"))
+
+
+class _Builder:
+    def __init__(self, max_depth: int, max_nodes: int) -> None:
+        self.max_depth = max_depth
+        self.max_nodes = max_nodes
+        self.nodes = 0
+        self.path: set[int] = set()
+
+    def build(self, value: object, depth: int = 0) -> Any:
+        self.nodes += 1
+        if self.nodes > self.max_nodes:
+            raise TooLarge(self.nodes)
+        if depth > self.max_depth:
+            return ("too-deep",)
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            return ("bool", value)
+        if isinstance(value, enum.Enum):
+            return ("enum", qualified_name(type(value)), value.name)
+        if isinstance(value, int):
+            return int(value)
+        if isinstance(value, float):
+            return ("float", "nan" if math.isnan(value) else float(value))
+        if isinstance(value, complex):
+            return ("complex", self.build(value.real, depth + 1), self.build(value.imag, depth + 1))
+        if isinstance(value, str):
+            return str(value)
+        if isinstance(value, bytes | bytearray | memoryview):
+            return bytes(value)
+        if isinstance(value, _OPAQUE):
+            return ("repr", qualified_name(type(value)), _safe_repr(value))
+        ident = id(value)
+        if ident in self.path:
+            return ("cycle",)
+        self.path.add(ident)
+        try:
+            return self._container(value, depth)
+        finally:
+            self.path.discard(ident)
+
+    def _container(self, value: object, depth: int) -> Any:
+        tp = type(value)
+        d = depth + 1
+        if isinstance(value, list | tuple):
+            return (qualified_name(tp), [self.build(v, d) for v in value])
+        if isinstance(value, set | frozenset):
+            items = [self.build(v, d) for v in value]
+            return ("set", sorted(items, key=repr))
+        if tp.__module__.split(".")[0] == "numpy" and hasattr(value, "tolist"):
+            dtype = str(getattr(value, "dtype", ""))
+            shape = tuple(getattr(value, "shape", ()))
+            return ("ndarray", dtype, list(shape), self.build(value.tolist(), d))
+        if isinstance(value, BaseException):
+            return ("exc", qualified_name(tp), self.build(tuple(value.args), d))
+        if isinstance(value, dict) or (
+            callable(getattr(value, "items", None)) and hasattr(value, "keys")
+        ):
+            try:
+                pairs = list(value.items())  # type: ignore[attr-defined]
+            except Exception:
+                return ("repr", qualified_name(tp), _safe_repr(value))
+            return ("dict", [[self.build(k, d), self.build(v, d)] for k, v in pairs])
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            fields = [
+                [f.name, self.build(getattr(value, f.name, None), d)]
+                for f in dataclasses.fields(value)
+                if f.compare
+            ]
+            return ("obj", qualified_name(tp), fields)
+        attrs = _public_attrs(value)
+        if attrs is not None:
+            return ("obj", qualified_name(tp), [[k, self.build(v, d)] for k, v in attrs])
+        return ("repr", qualified_name(tp), _safe_repr(value))
+
+
+def canonical(value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES) -> Any:
+    """The canonical tree of a value. Raises TooLarge past ``max_nodes``."""
+    return _Builder(max_depth, max_nodes).build(value)
+
+
+def _floats(a: Any, b: Any, rel_tol: float) -> bool:
+    if a == "nan" or b == "nan":
+        return bool(a == b)
+    return math.isclose(a, b, rel_tol=rel_tol, abs_tol=0.0)
+
+
+def _same_tree(a: Any, b: Any, rel_tol: float) -> bool:
+    return compare_trees(a, b, rel_tol) == SAME
+
+
+def _compare_dict(a: list[Any], b: list[Any], rel_tol: float) -> str:
+    if len(a) != len(b):
+        return CHANGED
+    if all(_same_tree(ka, kb, rel_tol) for (ka, _), (kb, _) in zip(a, b, strict=True)):
+        return worst(
+            *(compare_trees(va, vb, rel_tol) for (_, va), (_, vb) in zip(a, b, strict=True))
+        )
+    remaining = list(b)
+    results = [ORDER_ONLY]
+    for ka, va in a:
+        for i, (kb, vb) in enumerate(remaining):
+            if _same_tree(ka, kb, rel_tol):
+                results.append(compare_trees(va, vb, rel_tol))
+                del remaining[i]
+                break
+        else:
+            return CHANGED
+    return worst(*results)
+
+
+def compare_trees(a: Any, b: Any, rel_tol: float = 1e-9) -> str:
+    """``same``, ``order-only`` or ``changed`` for two canonical trees."""
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        if not a or not b or a[0] != b[0] or len(a) != len(b):
+            return CHANGED
+        if a[0] == "float":
+            return SAME if _floats(a[1], b[1], rel_tol) else CHANGED
+        if a[0] == "dict":
+            return _compare_dict(a[1], b[1], rel_tol)
+        return worst(*(compare_trees(x, y, rel_tol) for x, y in zip(a[1:], b[1:], strict=True)))
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return CHANGED
+        return worst(*(compare_trees(x, y, rel_tol) for x, y in zip(a, b, strict=True)))
+    if type(a) is not type(b):
+        return CHANGED
+    return SAME if a == b else CHANGED
+
+
+def is_normal(outcome: tuple[Any, ...]) -> bool:
+    return outcome[0] in NORMAL_KINDS
+
+
+def compare_outcomes(
+    a: tuple[Any, ...],
+    a_mutated: Any,
+    b: tuple[Any, ...],
+    b_mutated: Any,
+    exceptions: str = "type",
+    rel_tol: float = 1e-9,
+) -> str:
+    """Compare two call outcomes and their argument mutations (SPEC §6.7)."""
+    if a[0] != b[0]:
+        return CHANGED
+    kind = a[0]
+    if kind == "return":
+        result = compare_trees(a[1], b[1], rel_tol)
+    elif kind == "raise":
+        if exceptions == "any":
+            result = SAME
+        elif exceptions == "message":
+            result = SAME if (a[1], a[2]) == (b[1], b[2]) else CHANGED
+        else:
+            result = SAME if a[1] == b[1] else CHANGED
+    else:
+        result = SAME if a == b else CHANGED
+    if a_mutated is None and b_mutated is None:
+        mutation = SAME
+    elif a_mutated is None or b_mutated is None:
+        mutation = CHANGED
+    else:
+        mutation = compare_trees(a_mutated, b_mutated, rel_tol)
+    return worst(result, mutation)
