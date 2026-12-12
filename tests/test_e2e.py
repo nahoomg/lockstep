@@ -113,3 +113,23 @@ def test_ac4_6_two_runs_report_the_same_json(tmp_path: Path, no_orphans: list[in
         lockstep(repo, "check", "--base", "HEAD~1", "--head", "HEAD", "--write", f"json={path}")
     first, second = (without_seconds(json.loads(p.read_text())) for p in paths)
     assert first == second
+
+
+def test_ac1_3_check_leaves_checkout_untouched(tmp_path: Path, no_orphans: None) -> None:
+    """A real `check` of the working tree runs head code in the parent (to read hints)
+    and runs Hypothesis there, so neither may write bytecode or `.hypothesis/` into the
+    checkout. Ignored files count too: `.hypothesis/` gitignores itself."""
+    repo = make_demo_repo(tmp_path)
+    before = checkout_state(repo)
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+    env.pop("HYPOTHESIS_STORAGE_DIRECTORY", None)
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest_lockstep", "check", "--base", "HEAD~1"],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1, proc.stderr
+    assert checkout_state(repo) == before

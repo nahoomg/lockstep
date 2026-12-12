@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import platform
 import shutil
@@ -9,7 +10,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
@@ -444,6 +445,23 @@ def check_function(
     return result
 
 
+@contextlib.contextmanager
+def _leave_no_trace(hypothesis_home: Path) -> Iterator[None]:
+    """Write nothing into the user's checkout (AC1.3) while the parent imports head
+    modules and runs Hypothesis: no ``__pycache__`` and no ``.hypothesis/``."""
+    import hypothesis.configuration as hc
+
+    saved_bytecode = sys.dont_write_bytecode
+    saved_home = vars(hc).get("__hypothesis_home_directory")
+    sys.dont_write_bytecode = True
+    hc.set_hypothesis_home_dir(hypothesis_home)
+    try:
+        yield
+    finally:
+        sys.dont_write_bytecode = saved_bytecode
+        hc.set_hypothesis_home_dir(saved_home)
+
+
 class Checker:
     """Checks entries one at a time, owning the worker pools (one per import root)."""
 
@@ -463,10 +481,14 @@ class Checker:
         return self._sources
 
     def check_entry(self, entry: Entry) -> Result:
-        from pytest_lockstep.strategies import Skip, build_plan, import_head
-
         if not entry.checkable:
             return Result.skipped(entry, entry.reason or "ignored", entry.detail)
+        with _leave_no_trace(self.run.tmp / "hypothesis"):
+            return self._check(entry)
+
+    def _check(self, entry: Entry) -> Result:
+        from pytest_lockstep.strategies import Skip, build_plan, import_head
+
         run = self.run
         root = root_for(entry.file, run.roots) or "."
         try:

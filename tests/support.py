@@ -84,7 +84,7 @@ def checkout_state(repo: Path) -> dict[str, str]:
         "head": git(repo, "rev-parse", "HEAD"),
         "symbolic": git(repo, "symbolic-ref", "-q", "HEAD"),
         "index": git(repo, "ls-files", "-s"),
-        "status": git(repo, "status", "--porcelain=v2", "--untracked-files=all"),
+        "status": git(repo, "status", "--porcelain=v2", "--untracked-files=all", "--ignored"),
         "stash": git(repo, "stash", "list"),
         "refs": git(repo, "show-ref"),
         "hooks": "\n".join(sorted(p.name for p in hooks.iterdir())) if hooks.is_dir() else "",
