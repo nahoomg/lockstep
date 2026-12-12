@@ -248,3 +248,70 @@ def compare_outcomes(
     else:
         mutation = compare_trees(a_mutated, b_mutated, rel_tol)
     return worst(result, mutation)
+
+
+def _short_type(qualified: str) -> str:
+    if qualified.startswith("builtins."):
+        return qualified[len("builtins.") :]
+    return qualified.rsplit(".", 1)[-1]
+
+
+def render(tree: Any) -> str:
+    """A tree as Python-like source, for reports."""
+    if tree is None or isinstance(tree, int | str | bytes):
+        return repr(tree)
+    if isinstance(tree, list):
+        return ", ".join(render(t) for t in tree)
+    if not isinstance(tree, tuple) or not tree:
+        return repr(tree)
+    tag = tree[0]
+    if tag == "bool":
+        return repr(tree[1])
+    if tag == "float":
+        return "nan" if tree[1] == "nan" else repr(tree[1])
+    if tag == "complex":
+        return f"complex({render(tree[1])}, {render(tree[2])})"
+    if tag == "dict":
+        return "{" + ", ".join(f"{render(k)}: {render(v)}" for k, v in tree[1]) + "}"
+    if tag == "set":
+        return "{" + render(tree[1]) + "}" if tree[1] else "set()"
+    if tag == "enum":
+        return f"{_short_type(tree[1])}.{tree[2]}"
+    if tag == "obj":
+        fields = ", ".join(f"{k}={render(v)}" for k, v in tree[2])
+        return f"{_short_type(tree[1])}({fields})"
+    if tag == "exc":
+        return f"{_short_type(tree[1])}({render(tree[2][1])})"
+    if tag == "ndarray":
+        return f"array({render(tree[3])}, dtype={tree[1]})"
+    if tag == "repr":
+        return str(tree[2])
+    if tag in ("cycle", "too-deep"):
+        return "..."
+    if tag == "too-large":
+        return "<too large>"
+    items = tree[1] if len(tree) > 1 and isinstance(tree[1], list) else []
+    if tag == "builtins.list":
+        return "[" + render(items) + "]"
+    if tag == "builtins.tuple":
+        inner = render(items)
+        return f"({inner},)" if len(items) == 1 else f"({inner})"
+    return f"{_short_type(tag)}([{render(items)}])"
+
+
+def describe(outcome: tuple[Any, ...]) -> str:
+    """One outcome in words: ``returned 0`` or ``raised ValueError('x')``."""
+    kind = outcome[0]
+    if kind == "return":
+        return f"returned {render(outcome[1])}"
+    if kind == "raise":
+        return f"raised {_short_type(outcome[1])}({outcome[2]!r})"
+    if kind == "timeout":
+        return f"timed out after {outcome[1]:g} s"
+    if kind == "blocked":
+        return f"was blocked ({outcome[1]})"
+    if kind == "crash":
+        return f"crashed (exit code {outcome[1]})"
+    if kind == "too-large":
+        return f"returned a result too large to compare ({outcome[1]})"
+    return str(outcome)
