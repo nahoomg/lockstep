@@ -1,0 +1,15 @@
+"""Cart totals."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Line:
+    sku: str
+    unit_cents: int
+    quantity: int
+
+
+def cart_total(lines: list[Line], discount_percent: int = 0) -> int:
+    """Total in cents after a whole-percent discount, rounded in the shop's favour."""
+    return sum(line.unit_cents * line.quantity for line in lines) * (100 - discount_percent) // 100

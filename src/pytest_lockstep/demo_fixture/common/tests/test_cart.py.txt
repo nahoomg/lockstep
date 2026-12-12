@@ -1,0 +1,7 @@
+from shop.cart import Line, cart_total
+
+
+def test_cart_total():
+    lines = [Line("apple", 50, 3), Line("pear", 120, 1)]
+    assert cart_total(lines) == 270
+    assert cart_total(lines, discount_percent=10) == 243

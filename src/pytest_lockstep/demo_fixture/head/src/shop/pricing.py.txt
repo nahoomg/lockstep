@@ -1,0 +1,20 @@
+"""Prices for the shop, in cents."""
+
+import re
+
+_PRICE = re.compile(r"\$?(\d+)(?:\.(\d{0,2}))?")
+
+
+def parse_price(text: str) -> int:
+    """Parse a price such as "12.34", "$7" or "-5" (a refund) into cents."""
+    match = _PRICE.fullmatch(text.strip())
+    if match is None:
+        raise ValueError(f"not a price: {text!r}")
+    whole, frac = match.groups()
+    return int(whole) * 100 + int((frac or "").ljust(2, "0"))
+
+
+def format_price(cents: int) -> str:
+    """Format cents as a price such as "-1.50"."""
+    whole, frac = divmod(abs(cents), 100)
+    return f"{'-' if cents < 0 else ''}{whole}.{frac:02d}"

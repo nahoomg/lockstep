@@ -1,0 +1,19 @@
+"""Prices for the shop, in cents."""
+
+
+def parse_price(text: str) -> int:
+    """Parse a price such as "12.34", "$7" or "-5" (a refund) into cents."""
+    cleaned = text.strip().removeprefix("$")
+    negative = cleaned.startswith("-")
+    whole, _, frac = cleaned.removeprefix("-").partition(".")
+    if not whole.isdigit() or (frac and not frac.isdigit()) or len(frac) > 2:
+        raise ValueError(f"not a price: {text!r}")
+    cents = int(whole) * 100 + int(frac.ljust(2, "0"))
+    return -cents if negative else cents
+
+
+def format_price(cents: int) -> str:
+    """Format cents as a price such as "-1.50"."""
+    sign = "-" if cents < 0 else ""
+    whole, frac = divmod(abs(cents), 100)
+    return f"{sign}{whole}.{frac:02d}"

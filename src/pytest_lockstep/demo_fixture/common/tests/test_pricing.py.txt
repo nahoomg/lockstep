@@ -1,0 +1,12 @@
+from shop.pricing import format_price, parse_price
+
+
+def test_parse_price():
+    assert parse_price("12.34") == 1234
+    assert parse_price("$7") == 700
+    assert parse_price("0.5") == 50
+
+
+def test_format_price():
+    assert format_price(1234) == "12.34"
+    assert format_price(-150) == "-1.50"
