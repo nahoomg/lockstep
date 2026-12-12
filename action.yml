@@ -1,0 +1,54 @@
+name: Lockstep
+description: Check that a pure refactor changed nothing, by running the old and new version of every changed Python function on the same inputs.
+author: nahom
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  base:
+    description: Base commit. Defaults to the pull request's base; Lockstep compares against its merge base with head.
+    default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: Head commit. Defaults to the pull request's head.
+    default: ${{ github.event.pull_request.head.sha }}
+  fail-on:
+    description: "changed (default), order or never"
+    default: changed
+  comment:
+    description: Post the report as a pull request comment, updating the earlier one.
+    default: "true"
+  python:
+    description: The interpreter that has the project's dependencies installed.
+    default: python
+  args:
+    description: Extra arguments for lockstep check.
+    default: ""
+
+outputs:
+  verdict:
+    description: "changed, order-only, unchanged or nothing-checked"
+    value: ${{ steps.run.outputs.verdict }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Lockstep
+      shell: bash
+      env:
+        PYTHON: ${{ inputs.python }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action-install.sh"
+    - name: Run Lockstep
+      id: run
+      shell: bash
+      env:
+        PYTHON: ${{ inputs.python }}
+        BASE_SHA: ${{ inputs.base }}
+        HEAD_SHA: ${{ inputs.head }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        COMMENT: ${{ inputs.comment }}
+        EXTRA_ARGS: ${{ inputs.args }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action-run.sh"
