@@ -48,7 +48,7 @@ def test_ac8_1_inactive_without_flag(pytester: pytest.Pytester) -> None:
     assert "lockstep::" not in result.stdout.str()
 
 
-def test_ac8_2_items_per_entry(pytester: pytest.Pytester) -> None:
+def test_ac8_2_items_per_entry(pytester: pytest.Pytester, no_orphans: list[int]) -> None:
     build_repo(pytester.path)
     result = pytester.runpytest_subprocess(*FLAGS, "-v")
     result.assert_outcomes(passed=4, failed=2)
@@ -60,7 +60,7 @@ def test_ac8_2_items_per_entry(pytester: pytest.Pytester) -> None:
     assert "before: returned 0" in out
 
 
-def test_ac8_2_skipped_items_show_reason(pytester: pytest.Pytester) -> None:
+def test_ac8_2_skipped_items_show_reason(pytester: pytest.Pytester, no_orphans: list[int]) -> None:
     build_repo(pytester.path)
     write_files(
         pytester.path, {"src/shop/pricing.py": "async def parse_price(text):\n    return 1\n"}
@@ -73,7 +73,7 @@ def test_ac8_2_skipped_items_show_reason(pytester: pytest.Pytester) -> None:
     assert "SKIPPED" in out
 
 
-def test_ac8_2_order_only_warns(pytester: pytest.Pytester) -> None:
+def test_ac8_2_order_only_warns(pytester: pytest.Pytester, no_orphans: list[int]) -> None:
     pytester.makepyfile(**{"src/om/__init__.py": ""})
     write_files(
         pytester.path,
@@ -92,7 +92,7 @@ def test_ac8_2_order_only_warns(pytester: pytest.Pytester) -> None:
     assert "LockstepOrderWarning" in result.stdout.str()
 
 
-def test_ac8_3_k_selects_lockstep_items(pytester: pytest.Pytester) -> None:
+def test_ac8_3_k_selects_lockstep_items(pytester: pytest.Pytester, no_orphans: list[int]) -> None:
     build_repo(pytester.path)
     result = pytester.runpytest_subprocess(*FLAGS, "-k", "format_price")
     result.assert_outcomes(passed=2, deselected=4)  # the repo's test_format_price and the item
@@ -100,7 +100,9 @@ def test_ac8_3_k_selects_lockstep_items(pytester: pytest.Pytester) -> None:
     result.assert_outcomes(passed=1, failed=2, deselected=3)
 
 
-def test_ac8_3_session_cleanup_leaves_no_orphans(pytester: pytest.Pytester) -> None:
+def test_ac8_3_session_cleanup_leaves_no_orphans(
+    pytester: pytest.Pytester, no_orphans: list[int]
+) -> None:
     build_repo(pytester.path)
     before = git(pytester.path, "worktree", "list")
     emit = pytester.path / "emitted"

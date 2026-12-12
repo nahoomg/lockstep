@@ -13,6 +13,7 @@ from pytest_lockstep.changes import Entry
 from pytest_lockstep.cli import exit_code, main
 from pytest_lockstep.emit import NotEmittable, _Imports, emit_tests, file_name, value_source
 from pytest_lockstep.engine import Difference, Result
+from tests.conftest import watch_workers
 from tests.support import make_demo_repo, make_repo
 
 FORBIDDEN = re.compile(r"equivalent|proven|verified", re.IGNORECASE)
@@ -36,7 +37,7 @@ def demo_outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         import io
 
         buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
+        with watch_workers(), contextlib.redirect_stdout(buf):
             code = main(
                 [
                     "check",
