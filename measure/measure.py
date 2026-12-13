@@ -416,6 +416,19 @@ def gate(t: dict[str, Any]) -> tuple[bool, list[str]]:
     return not problems, problems
 
 
+def labelled_by() -> str:
+    """Who gave the labels (`labelled_by` in labels.toml). SPEC §9.3 asks for a
+    human; anything else is shown on the gate line."""
+    if not LABELS.exists():
+        return ""
+    return str(tomllib.loads(LABELS.read_text()).get("labelled_by", ""))
+
+
+def gate_note() -> str:
+    who = labelled_by()
+    return "" if who == "human" or not who else f" (labels by {who}, not reviewed by a human)"
+
+
 def load_labels() -> dict[str, str]:
     if not LABELS.exists():
         return {}
@@ -438,7 +451,7 @@ def summary(data: dict[str, Any]) -> str:
     for f in t["findings"]:
         lines.append(f"  {f['id']}: {f['label'] or 'UNLABELLED'}")
     ok, problems = gate(t)
-    lines.append("gate: PASS" if ok else f"gate: FAIL ({'; '.join(problems)})")
+    lines.append("gate: PASS" + gate_note() if ok else f"gate: FAIL ({'; '.join(problems)})")
     return "\n".join(lines)
 
 
@@ -452,7 +465,8 @@ def markdown(data: dict[str, Any]) -> str:
         f"Run on {data['date']} with Python {data['python']} by `measure/measure.py` "
         "(SPEC §9.3), with default settings.",
         "",
-        f"**Gate: {'PASS' if ok else 'FAIL'}**" + ("" if ok else f" ({'; '.join(problems)})."),
+        f"**Gate: {'PASS' if ok else 'FAIL'}**"
+        + (gate_note() + "." if ok else f" ({'; '.join(problems)})."),
         "",
         "## Repositories and commits",
         "",
@@ -537,7 +551,7 @@ def main() -> int:
         Path(args.markdown).write_text(markdown(data))
     text = summary(data)
     print(text)
-    return 0 if text.endswith("PASS") else 1
+    return 0 if text.splitlines()[-1].startswith("gate: PASS") else 1
 
 
 if __name__ == "__main__":
