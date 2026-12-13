@@ -90,38 +90,46 @@ def _public_attrs(value: object) -> list[tuple[str, object]] | None:
 
 
 ROOT_PLACEHOLDER = "<root>"
+CWD_PLACEHOLDER = "<cwd>"
+Paths = tuple[tuple[str, str], ...]
 
 
-def root_forms(root: str | None) -> tuple[str, ...]:
-    """The spellings of a worker's root to replace, longest first."""
-    if not root:
-        return ()
-    forms = {root.rstrip(os.sep), os.path.realpath(root)}
+def _forms(path: str) -> set[str]:
+    forms = {path.rstrip(os.sep), os.path.realpath(path)}
     # Only absolute, non-trivial paths: never rewrite "/" or a relative name.
-    usable = (f for f in forms if Path(f).is_absolute() and len(f) > 1)
-    return tuple(sorted(usable, key=len, reverse=True))
+    return {f for f in forms if Path(f).is_absolute() and len(f) > 1}
 
 
-def strip_root(text: str, forms: tuple[str, ...]) -> str:
-    """Replace the worker's own root in a string: base and head run from different
-    worktrees, so a value holding a path (`__file__`, a captured frame) would differ
-    for that reason alone."""
-    for form in forms:
+def worker_paths(root: str | None, cwd: str | None = None) -> Paths:
+    """The paths a worker replaces in values, longest first: its root (`<root>`) and
+    its working directory, which is also its HOME and TMPDIR (`<cwd>`)."""
+    pairs = [(f, ROOT_PLACEHOLDER) for f in _forms(root or "")] if root else []
+    if cwd:
+        pairs += [(f, CWD_PLACEHOLDER) for f in _forms(cwd)]
+    return tuple(sorted(pairs, key=lambda p: len(p[0]), reverse=True))
+
+
+def strip_paths(text: str, paths: Paths) -> str:
+    """Replace the worker's own paths in a string. Base and head run from different
+    worktrees and different working directories, so a value holding one (`__file__`,
+    a captured frame, a path resolved against the cwd) would differ for that reason
+    alone."""
+    for form, placeholder in paths:
         if form in text:
-            text = text.replace(form, ROOT_PLACEHOLDER)
+            text = text.replace(form, placeholder)
     return text
 
 
 class _Builder:
-    def __init__(self, max_depth: int, max_nodes: int, root: str | None = None) -> None:
+    def __init__(self, max_depth: int, max_nodes: int, paths: Paths = ()) -> None:
         self.max_depth = max_depth
         self.max_nodes = max_nodes
         self.nodes = 0
         self.path: set[int] = set()
-        self.roots = root_forms(root)
+        self.paths = paths
 
     def _repr(self, value: object) -> str:
-        return strip_root(safe_repr(value), self.roots)
+        return strip_paths(safe_repr(value), self.paths)
 
     def build(self, value: object, depth: int = 0) -> Any:
         self.nodes += 1
@@ -142,7 +150,7 @@ class _Builder:
         if isinstance(value, complex):
             return ("complex", self.build(value.real, depth + 1), self.build(value.imag, depth + 1))
         if isinstance(value, str):
-            return strip_root(str(value), self.roots) if self.roots else str(value)
+            return strip_paths(str(value), self.paths) if self.paths else str(value)
         if isinstance(value, bytes | bytearray | memoryview):
             return bytes(value)
         if isinstance(value, _OPAQUE):
@@ -192,11 +200,11 @@ class _Builder:
 
 
 def canonical(
-    value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES, root: str | None = None
+    value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES, paths: Paths = ()
 ) -> Any:
     """The canonical tree of a value. Raises TooLarge past ``max_nodes``. Strings and
-    reprs have ``root`` (the worker's tree) replaced by ``<root>``."""
-    return _Builder(max_depth, max_nodes, root).build(value)
+    reprs have the worker's ``paths`` replaced (see worker_paths)."""
+    return _Builder(max_depth, max_nodes, paths).build(value)
 
 
 def _floats(a: Any, b: Any, rel_tol: float) -> bool:

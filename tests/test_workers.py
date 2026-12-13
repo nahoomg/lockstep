@@ -42,8 +42,11 @@ def test_ac2_1_worker_environment_is_scrubbed(pool: Pool, monkeypatch: pytest.Mo
     assert call(pool, "env_get", "PYTHONHASHSEED")["outcome"] == ("return", "0")
     assert call(pool, "env_get", "LOCKSTEP_WORKER")["outcome"] == ("return", "1")
     where = dict(call(pool, "where")["outcome"][1][1])
-    assert where["cwd"] == where["home"]
-    assert Path(where["cwd"]).name.startswith("w-base-")
+    # Values report the worker's own cwd as "<cwd>" (SPEC §6.7), so HOME == cwd shows
+    # here as both being the placeholder; the real directory comes from /proc.
+    assert where["cwd"] == where["home"] == "<cwd>"
+    real_cwd = Path(f"/proc/{pool.pids()['base']}/cwd").resolve()
+    assert real_cwd.name.startswith("w-base-")
     assert where["pgid"] == where["pid"]
 
 

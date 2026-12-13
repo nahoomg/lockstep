@@ -14,6 +14,7 @@ import signal
 import sys
 import time
 import traceback
+from pathlib import Path
 from types import FrameType
 from typing import IO, Any
 
@@ -74,6 +75,7 @@ def root_mismatches(root: str, top: list[str]) -> list[str]:
 class Worker:
     def __init__(self, root: str, out: IO[bytes]) -> None:
         self.root = root
+        self.paths = canon.worker_paths(root, str(Path.cwd()))
         self.out = out
         self.functions: dict[str, Any] = {}
 
@@ -121,7 +123,7 @@ class Worker:
             sandbox.disarm()
             bad = ("unpicklable", f"{type(exc).__name__}: {_short(exc)}")
             return {"ok": True, "outcome": bad, "mutated": None, "seconds": 0.0}
-        before = _tree_or_none((args, kwargs), self.root)
+        before = _tree_or_none((args, kwargs), self.paths)
         random.seed(0)
         numpy = sys.modules.get("numpy")
         if numpy is not None:
@@ -146,14 +148,14 @@ class Worker:
         except sandbox.SideEffectBlocked:
             pass
         except BaseException as exc:
-            message = canon.strip_root(_short(exc), canon.root_forms(self.root))
+            message = canon.strip_paths(_short(exc), self.paths)
             outcome = ("raise", canon.qualified_name(type(exc)), message)
         seconds = time.perf_counter() - start
         mutated: Any = None
         try:
             if returned:
-                outcome = ("return", canon.canonical(result, root=self.root))
-            after = _tree_or_none((args, kwargs), self.root)
+                outcome = ("return", canon.canonical(result, paths=self.paths))
+            after = _tree_or_none((args, kwargs), self.paths)
             if after != before:
                 mutated = after
         except canon.TooLarge as exc:
@@ -169,9 +171,9 @@ class Worker:
         return {"ok": True, "outcome": outcome, "mutated": mutated, "seconds": seconds}
 
 
-def _tree_or_none(value: object, root: str | None = None) -> Any:
+def _tree_or_none(value: object, paths: canon.Paths = ()) -> Any:
     try:
-        return canon.canonical(value, root=root)
+        return canon.canonical(value, paths=paths)
     except canon.TooLarge:
         return ("too-large",)
 

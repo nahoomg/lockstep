@@ -303,3 +303,21 @@ def test_ac3_5_deleted_at_import_is_not_reachable(tmp_path: Path, no_orphans: li
     assert result.status == "skipped"
     assert result.reason == "not-reachable"
     assert "deleted or rebound" in (result.detail or "")
+
+
+def test_ac4_2_worker_cwd_in_values_is_not_a_change(tmp_path: Path, no_orphans: list[int]) -> None:
+    """Each worker runs in its own temp directory, so a path resolved against the
+    cwd differed between sides. Found in the measurement (w3lib 7efcb39:
+    `any_to_uri('')` returned `file:///…/w-base-1` against `file:///…/w-head-2`)."""
+    base = """
+        import os
+
+        def to_uri(path: str) -> str:
+            return "file://" + os.path.abspath(path)
+    """
+    head = base.replace(
+        'return "file://" + os.path.abspath(path)',
+        'full = os.path.abspath(path)\n            return f"file://{full}"',
+    )
+    result = by_key(run_check(tmp_path, base, head, max_examples=30))["mod.m:to_uri"]
+    assert result.status == "same", result.difference
