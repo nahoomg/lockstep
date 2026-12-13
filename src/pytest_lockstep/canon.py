@@ -50,7 +50,9 @@ def worst(*results: str) -> str:
     return max(results, key=_RANK.__getitem__, default=SAME)
 
 
-def _safe_repr(value: object) -> str:
+def safe_repr(value: object) -> str:
+    """repr() that never raises and drops memory addresses, which differ between
+    workers and between runs (`<engine object at 0x7f..>` becomes `<engine object>`)."""
     try:
         text = repr(value)
     except Exception as exc:  # a user __repr__ can raise anything
@@ -115,7 +117,7 @@ class _Builder:
         if isinstance(value, bytes | bytearray | memoryview):
             return bytes(value)
         if isinstance(value, _OPAQUE):
-            return ("repr", qualified_name(type(value)), _safe_repr(value))
+            return ("repr", qualified_name(type(value)), safe_repr(value))
         ident = id(value)
         if ident in self.path:
             return ("cycle",)
@@ -145,7 +147,7 @@ class _Builder:
             try:
                 pairs = list(value.items())  # type: ignore[attr-defined]
             except Exception:
-                return ("repr", qualified_name(tp), _safe_repr(value))
+                return ("repr", qualified_name(tp), safe_repr(value))
             return ("dict", [[self.build(k, d), self.build(v, d)] for k, v in pairs])
         if dataclasses.is_dataclass(value) and not isinstance(value, type):
             fields = [
@@ -157,7 +159,7 @@ class _Builder:
         attrs = _public_attrs(value)
         if attrs is not None:
             return ("obj", qualified_name(tp), [[k, self.build(v, d)] for k, v in attrs])
-        return ("repr", qualified_name(tp), _safe_repr(value))
+        return ("repr", qualified_name(tp), safe_repr(value))
 
 
 def canonical(value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES) -> Any:

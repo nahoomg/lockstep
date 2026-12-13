@@ -18,6 +18,7 @@ from typing import Any
 
 from hypothesis import strategies as st
 
+from pytest_lockstep.canon import safe_repr
 from pytest_lockstep.changes import Entry
 from pytest_lockstep.harvest import Harvest, Param, harvest
 from pytest_lockstep.worker import root_mismatches
@@ -69,15 +70,8 @@ class Plan:
         name = self.entry.qualname
         if self.kind in ("function", "classmethod", "staticmethod"):
             name = name.rsplit(".", 1)[-1] if self.kind == "function" else name
-        parts = [_repr(a) for a in args] + [f"{k}={_repr(v)}" for k, v in kwargs.items()]
+        parts = [safe_repr(a) for a in args] + [f"{k}={safe_repr(v)}" for k, v in kwargs.items()]
         return f"{name}({', '.join(parts)})"
-
-
-def _repr(value: Any) -> str:
-    try:
-        return repr(value)
-    except Exception:
-        return f"<{type(value).__name__}>"
 
 
 def _under(path: str | None, root: Path) -> bool:

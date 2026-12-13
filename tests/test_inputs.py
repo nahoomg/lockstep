@@ -198,3 +198,16 @@ def test_ac3_5_skip_reasons(tmp_path: Path) -> None:
         plan_for(tmp_path, source, "f")
     assert info.value.reason == "cannot-build-inputs"
     assert "NeedsCallback" in info.value.detail
+
+
+def test_ac4_3_rendered_call_has_no_memory_address(tmp_path: Path) -> None:
+    """An object without a __repr__ renders as `<mod.Cart object at 0x7f..>`, and the
+    address differs on every run, so a confirmed difference could never match its
+    rerun (found in the measurement: inflect f90d024, markdown-it-py df6fd36)."""
+    source = "class Engine:\n    def word(self, n: int) -> str:\n        return str(n)\n"
+    plan = plan_for(tmp_path, source, "Engine.word")
+    ex = draw(plan, 5)[0]
+    assert " at 0x" in repr(ex["self"])
+    call = plan.render(*plan.to_call(ex))
+    assert " at 0x" not in call
+    assert call.startswith("Engine.word(<")
