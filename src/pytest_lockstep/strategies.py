@@ -201,6 +201,10 @@ def build_plan(entry: Entry, raw: Any, owner: Any, test_sources: Iterable[str] =
         skip_first_on_attribute=first is not None,
     )
 
+    # A decorated function reports the signature of what it wraps (functools.wraps),
+    # but the wrapper may name its parameters differently: `def wrapper(text, *args)`
+    # rejects the keyword `integer_text`. Callers pass these positionally, so we do too.
+    wrapped = hasattr(fn, "__wrapped__")
     strategies: dict[str, st.SearchStrategy[Any]] = {}
     defaults: dict[str, Any] = {}
     names: list[str] = []
@@ -238,7 +242,9 @@ def build_plan(entry: Entry, raw: Any, owner: Any, test_sources: Iterable[str] =
             strat = st.one_of(*options) if len(options) > 1 else options[0]
         strategies[p.name] = strat
         names.append(p.name)
-        if p.kind == inspect.Parameter.POSITIONAL_ONLY:
+        if p.kind == inspect.Parameter.POSITIONAL_ONLY or (
+            wrapped and p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ):
             positional_only.append(p.name)
 
     if kind == "method":

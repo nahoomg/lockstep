@@ -226,3 +226,30 @@ def test_ac5_1_text_report_shape(
     ]
     assert lines[-1].startswith("2 changed · 1 same · 0 skipped · ")
     assert lines[-1].endswith(" s")
+
+
+def test_ac4_2_wrapped_function_called_positionally(tmp_path: Path, no_orphans: list[int]) -> None:
+    """A decorator made with functools.wraps reports the wrapped signature, but its
+    own parameters can have other names. Found in the measurement (inflect 0ceb873):
+    calling by keyword raised TypeError in head only, a false `changed`."""
+    base = """
+        def group(integer_text: str, separator: str) -> str:
+            sign = integer_text[:1] if integer_text[:1] in "+-" else ""
+            return sign + separator.join(integer_text[len(sign):])
+    """
+    head = """
+        import functools
+
+        def passthrough_sign(func):
+            @functools.wraps(func)
+            def wrapper(text, *args, **kwargs):
+                sign = text[:1] if text[:1] in "+-" else ""
+                return sign + func(text[len(sign):], *args, **kwargs)
+            return wrapper
+
+        @passthrough_sign
+        def group(integer_text: str, separator: str) -> str:
+            return separator.join(integer_text)
+    """
+    result = by_key(run_check(tmp_path, base, head, max_examples=50))["mod.m:group"]
+    assert result.status == "same", result.difference
