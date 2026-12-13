@@ -8,8 +8,8 @@
 #   packaging 12+13, more-itertools 1+12, humanize 2+1, idna 1+2, inflect 0+2,
 #   boltons 0+1, markdown-it-py 0+1, dateutil, markupsafe, python-semver,
 #   tomli, tomlkit and mdformat 0+0.
-# The rule yields about 30 commits across all of them, short of the gate's 50:
-# see docs/MEASUREMENT.md.
+# That rule yielded 29 commits across all of them, short of the gate's 50, so
+# §9.3 was widened on Dec 13, 2026 (tiers in measure.py's pick_commits): 93 picked.
 
 [[repo]]
 name = "packaging"

@@ -694,7 +694,7 @@ jobs:
 ### 9.3 False-alarm measurement (the launch gate)
 `measure/repos.toml` lists 10 repositories, and `measure/measure.py` (development only, not in the wheel) does this:
 1. Clone each repo into `measure/cache/` with full history, create a venv with uv, and install the repo at its HEAD with its test extras, plus Lockstep from this checkout.
-2. Pick up to 10 commits from the last 24 months whose subject starts with `refactor`, case-insensitive. If there are fewer than 5, add commits whose subject contains "simplify" or "clean up".
+2. Pick up to 10 commits from the last 24 months, most recent first within each tier, filling the tiers in order: (a) the subject starts with `refactor`, case-insensitive; (b) the subject says simplify, clean up, tidy, extract, inline, rename, restructure, reorganise or deduplicate; (c) the commit changes library `.py` files and no tests. (Widened on Dec 13, 2026: tiers (a) and a narrower (b) found only 29 commits across the ten repos, short of the gate's 50. See `docs/MEASUREMENT.md`.)
 3. For each commit `C`, run `lockstep check --base C^ --head C --write json=measure/out/<repo>/<sha>.json --emit-tests measure/out/<repo>/<sha>/tests` with default settings. A commit whose base or head doesn't import in the venv counts as `env-failed` and is excluded.
 4. For each `changed` finding: rerun with `--function <key>` and require the same counterexample, then run the emitted test on both trees and require a pass on base and a failure on head.
 5. Write `docs/MEASUREMENT.md`: repos and commits, functions found, checked, and skipped by reason, `changed` and `order-only` counts, reproduced findings, and the human's labels.

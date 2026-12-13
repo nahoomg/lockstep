@@ -34,12 +34,15 @@ RESULTS = OUT / "results.json"
 LABELS = HERE / "labels.toml"
 
 MAX_COMMITS = 10
-MIN_COMMITS = 5
 WINDOW_DAYS = 730
 CHECK_TIMEOUT = 1800
+REINSTALL = ("--reinstall-package", "pytest-lockstep")
 IMPORT_FAILURES = ("base-import-failed", "head-import-failed")
 REFACTOR = re.compile(r"^refactor", re.IGNORECASE)
-TOP_UP = re.compile(r"simplify|clean ?up", re.IGNORECASE)
+WORDING = re.compile(
+    r"refactor|simplif|clean ?up|tidy|extract|inline|rename|restructur|reorgani[sz]|dedup",
+    re.IGNORECASE,
+)
 
 
 def log(msg: str) -> None:
@@ -78,6 +81,23 @@ def venv_for(repo: dict[str, Any], src: Path) -> Path:
     python = env / "bin" / "python"
     stamp = env / ".installed"
     if stamp.exists():
+        # The repo stays at its cloned HEAD; Lockstep is this checkout, as it is now.
+        proc = run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "-q",
+                "--python",
+                str(python),
+                "--reinstall-package",
+                "pytest-lockstep",
+                str(LOCKSTEP),
+            ],
+            timeout=600,
+        )
+        if proc.returncode:
+            raise RuntimeError(proc.stderr.strip()[-2000:])
         return python
     shutil.rmtree(env, ignore_errors=True)
     proc = run(["uv", "venv", "-q", "--python", sys.executable, str(env)])
@@ -97,19 +117,70 @@ def venv_for(repo: dict[str, Any], src: Path) -> Path:
     return python
 
 
-def pick_commits(src: Path, today: dt.date) -> list[tuple[str, str]]:
-    """Up to 10 refactor commits from the last 24 months, topped up to 5 (§9.3 step 2)."""
+def _is_test(path: str) -> bool:
+    parts = path.split("/")
+    name = parts[-1]
+    return (
+        any(p in ("tests", "test", "testing") for p in parts[:-1])
+        or name.startswith("test_")
+        or name.endswith("_test.py")
+        or name == "conftest.py"
+    )
+
+
+def _is_source(path: str) -> bool:
+    top = path.split("/")[0]
+    return (
+        path.endswith(".py")
+        and not _is_test(path)
+        and top not in ("docs", "doc", "scripts", "tools", "benchmarks", "examples", ".github")
+        and path != "setup.py"
+        and path != "noxfile.py"
+    )
+
+
+def pick_commits(src: Path, today: dt.date) -> list[tuple[str, str, str]]:
+    """Up to 10 commits from the last 24 months (§9.3 step 2), most recent first in
+    each tier, filled in tier order:
+
+    1. ``subject``: the subject starts with "refactor";
+    2. ``wording``: the subject says simplify, clean up, tidy, extract, inline, rename,
+       restructure, reorganise or deduplicate;
+    3. ``source-only``: the commit changes library ``.py`` files and no tests, the
+       usual shape of a change meant to keep behaviour.
+    """
     since = (today - dt.timedelta(days=WINDOW_DAYS)).isoformat()
-    out = git(src, "log", "--no-merges", f"--since={since}", "--format=%H%x1f%P%x1f%s")
+    out = git(
+        src,
+        "log",
+        "--no-merges",
+        f"--since={since}",
+        "--name-only",
+        "--format=%x1e%H%x1f%P%x1f%s",
+    )
     rows = []
-    for line in out.splitlines():
-        sha, parents, subject = line.split("\x1f", 2)
+    for record in out.split("\x1e")[1:]:
+        head, _, files = record.partition("\n")
+        sha, parents, subject = head.split("\x1f", 2)
         if parents:  # C^ has to exist
-            rows.append((sha, subject))
-    picked = [r for r in rows if REFACTOR.match(r[1])][:MAX_COMMITS]
-    if len(picked) < MIN_COMMITS:
-        extra = [r for r in rows if r not in picked and TOP_UP.search(r[1])]
-        picked += extra[: MAX_COMMITS - len(picked)]
+            rows.append((sha, subject, [f for f in files.splitlines() if f]))
+    picked: list[tuple[str, str, str]] = []
+    tiers = (
+        ("subject", lambda r: REFACTOR.match(r[1])),
+        ("wording", lambda r: WORDING.search(r[1])),
+        (
+            "source-only",
+            lambda r: any(map(_is_source, r[2])) and not any(map(_is_test, r[2])),
+        ),
+    )
+    seen: set[str] = set()
+    for tier, matches in tiers:
+        for row in rows:
+            if len(picked) >= MAX_COMMITS:
+                return picked
+            if row[0] not in seen and matches(row):
+                seen.add(row[0])
+                picked.append((row[0], row[1], tier))
     return picked
 
 
@@ -243,10 +314,10 @@ def measure_repo(repo: dict[str, Any], today: dt.date) -> dict[str, Any]:
         log(f"[{name}] setup failed: {exc}")
         return {"url": repo["url"], "setup": f"failed: {exc}", "commits": []}
     commits = []
-    for sha, subject in pick_commits(src, today):
+    for sha, subject, tier in pick_commits(src, today):
         log(f"[{name}] {sha[:7]} {subject[:60]}")
         result = check_commit(python, src, name, sha)
-        commits.append({"sha": sha, "subject": subject, **result})
+        commits.append({"sha": sha, "subject": subject, "tier": tier, **result})
         log(f"[{name}] {sha[:7]} -> {result['status']}")
     shutil.rmtree(CACHE / "worktrees", ignore_errors=True)
     run(["git", "-C", str(src), "worktree", "prune"])
@@ -400,6 +471,19 @@ def markdown(data: dict[str, Any]) -> str:
                 f"| `{f['id']}` | {'yes' if f['reproduced'] else 'no'} | "
                 f"{f['label'] or 'unlabelled'} |"
             )
+    out += [
+        "",
+        "## By selection tier",
+        "",
+        "| Tier | Picked | Checked | Findings |",
+        "|---|---|---|---|",
+    ]
+    for tier in ("subject", "wording", "source-only"):
+        rows = [x for r in data["repos"].values() for x in r["commits"]]
+        rows = [x for x in rows if x.get("tier", "subject") == tier]
+        checked = [x for x in rows if x["status"] == "checked"]
+        n_findings = sum(len(x["findings"]) for x in checked)
+        out.append(f"| {tier} | {len(rows)} | {len(checked)} | {n_findings} |")
     out += ["", "## Every commit", ""]
     for name, repo in data["repos"].items():
         for x in repo["commits"]:
@@ -408,8 +492,8 @@ def markdown(data: dict[str, Any]) -> str:
             )
             subject = x["subject"].replace("|", "\\|")
             out.append(
-                f"- {name} `{x['sha'][:7]}` {subject}: **{x['status']}**"
-                + (f" ({detail})" if detail else "")
+                f"- {name} `{x['sha'][:7]}` [{x.get('tier', 'subject')}] {subject}: "
+                f"**{x['status']}**" + (f" ({detail})" if detail else "")
             )
     notes = HERE / "notes.md"
     if notes.exists():
