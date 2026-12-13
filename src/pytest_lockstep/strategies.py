@@ -121,7 +121,11 @@ def import_head(
         owner = obj if inspect.isclass(obj) else None
         raw = inspect.getattr_static(obj, parts[-1])
     except AttributeError as exc:
-        raise Skip("head-import-failed", str(exc)) from None
+        raise Skip(
+            "not-reachable",
+            f"{entry.module} imported, but {entry.qualname} isn't reachable by name "
+            f"(deleted or rebound at import time?): {exc}",
+        ) from None
     return raw, owner
 
 

@@ -306,6 +306,13 @@ def top_level_names(roots: list[Path]) -> list[str]:
     return sorted(names)
 
 
+def _unreachable(entry: Entry, side: str, error: str) -> str:
+    return (
+        f"{entry.module} imported in {side}, but {entry.qualname} isn't reachable "
+        f"there by name (deleted or rebound at import time?): {error}"
+    )
+
+
 def check_function(
     entry: Entry,
     plan: Plan,
@@ -323,6 +330,8 @@ def check_function(
         if not reply.get("ok"):
             kind = reply.get("kind", "import")
             detail = reply.get("error", "")
+            if kind == "attribute":
+                return Result.skipped(entry, "not-reachable", _unreachable(entry, side, detail))
             if kind == "root-mismatch":
                 detail = f"root check failed: {detail}"
             return Result.skipped(entry, f"{side}-import-failed", detail)

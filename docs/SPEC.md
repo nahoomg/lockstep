@@ -361,6 +361,7 @@ All reasons a function can be skipped, as used in reports:
 | `new`, `removed` | the function exists in one version only |
 | `async`, `generator`, `property`, `overload`, `nested`, `signature-changed`, `ignored`, `syntax-error` | §6.2 |
 | `base-import-failed`, `head-import-failed` | the module didn't import in that version, or AC2.6's root check failed. The message holds the error. |
+| `not-reachable` | the module imported, but the function isn't an attribute at its qualified name afterwards, for example `del` or rebinding at import time |
 | `unresolvable-hints` | `typing.get_type_hints` raised |
 | `no-hints` | a required parameter has no hint and no harvested values |
 | `cannot-build-inputs` | `st.from_type` can't build a parameter's type; the message names it |

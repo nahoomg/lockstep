@@ -285,3 +285,21 @@ def test_ac4_2_worktree_paths_in_values_are_not_a_change(
     results = by_key(rep)
     assert results["mod.m:locate"].status == "same", results["mod.m:locate"].difference
     assert results["mod.m:where"].status == "same", results["mod.m:where"].difference
+
+
+def test_ac3_5_deleted_at_import_is_not_reachable(tmp_path: Path, no_orphans: list[int]) -> None:
+    """dateutil's `__get_gettz` builds `gettz` and is then deleted at import time. The
+    module imports fine, so this isn't an import failure (which would mark the whole
+    commit env-failed in the measurement); it's `not-reachable`."""
+    base = """
+        def _make():
+            return lambda x: x
+
+        made = _make()
+        del _make
+    """
+    head = base.replace("return lambda x: x", "return lambda x: x + 0")
+    result = by_key(run_check(tmp_path, base, head))["mod.m:_make"]
+    assert result.status == "skipped"
+    assert result.reason == "not-reachable"
+    assert "deleted or rebound" in (result.detail or "")
