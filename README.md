@@ -175,13 +175,22 @@ Exit codes: 0 nothing reached `--fail-on`; 1 something did; 2 usage or configura
 - Inputs must pickle: local classes, lambdas and open files are rejected with a reason.
 - Both versions run against the dependencies installed now. When dependency files differ between base and head, reports say so.
 - Files that exist only after a build (`_version.py`, compiled extensions) are missing from the base worktree, so its import can fail; that's reported as `base-import-failed`.
+- Generators aren't compared yet; they're skipped with the reason `generator`.
+- A function whose result embeds something that changes on every commit (a build timestamp, a version string) is reported as changed, because it is. Add its key to `ignore`, for example `ignore = ["pyparsing:version_info.__str__"]`.
 - Linux is tested; macOS probably works; Windows isn't supported.
 
 ## Measured results
 
 Before 1.0.0, Lockstep is measured on refactor commits from 10 public Python libraries: how many functions it checks, how many differences it reports, whether every one reproduces, and how many are tool artifacts. Full numbers are in [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
 
-First run (Dec 12, 2026): 29 refactor commits picked, 15 had functions to check, 44 functions checked. 2 differences were reported, both reproduced, and both commits say they change behaviour on purpose ("Fix incorrect exception"). No crashes, and no workers left behind. **The launch gate hasn't passed yet**: it asks for 50 checked commits, and the selection rule finds only 29 candidates across these repos. Generator functions, the largest skip reason, aren't checked yet.
+Latest run (Dec 13, 2026), 10 libraries:
+- 96 commits picked, 46 with functions to check, and 159 functions checked.
+- 14 differences reported, and every one reproduced: the same counterexample on a rerun, and an emitted test that passes on base and fails on head.
+- No crashes, and no workers left behind.
+
+Four tool artifacts found along the way were fixed before these numbers: keyword calls through decorators, memory addresses in rendered calls, worktree paths inside values, and functions deleted at import time.
+
+**The launch gate hasn't passed yet.** It asks for 50 checked commits (46 so far), and every finding needs a human label.
 
 ## License
 

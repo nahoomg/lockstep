@@ -8,4 +8,20 @@
 # Example:
 # "packaging/1a2b3c4/packaging.version:Version.__init__" = "real"
 
+# Suggested labels from the Dec 13, 2026 run, unconfirmed: uncomment each line
+# you agree with, or write "artifact" instead (see docs/MEASUREMENT.md).
 [labels]
+# "more-itertools/06f3181/more_itertools.more:nth_combination_with_replacement" = "real"  # suggested: real
+# "more-itertools/def2d82/more_itertools.more:nth_permutation" = "real"  # suggested: real
+# "inflect/f90d024/inflect:engine.enword" = "real"  # suggested: real
+# "inflect/0ceb873/inflect:_group_thousands" = "real"  # suggested: real
+# "boltons/ce7c7d2/boltons.strutils:human_readable_list" = "real"  # suggested: real
+# "markdown-it-py/df6fd36/markdown_it.parser_inline:ParserInline.__init__" = "real"  # suggested: real
+# "pyparsing/b4175cf/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/0a030b4/pyparsing.helpers:one_of" = "real"  # suggested: real
+# "pyparsing/0a030b4/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/67d3078/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/4bb24ba/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/d43ae3a/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/90c3025/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)
+# "pyparsing/dd391e8/pyparsing:version_info.__str__" = "real"  # suggested: real (build timestamp; noise)

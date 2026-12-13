@@ -40,3 +40,30 @@ Append one entry per session, newest at the bottom. Keep each entry short and fa
   5. Generators are the largest skip reason in the measurement.
 - **Quota:** not the reason for stopping. The rest needs the human or GitHub access.
 - **Exact next step:** give this session (or a local clone) push access, then push `claude/eloquent-dijkstra-k0fuye` and let CI run on Python 3.12–3.15. Then decide the gate question, rerun `measure/measure.py`, label the findings, and bump to 1.0.0.
+
+### 2026-12-13 — Phase 8: measurement and hardening — session 1 (continued)
+- **Done:**
+  - The human agreed to widen the §9.3 selection (`dee0d76`). Picks were then restricted to commits that change a function, and low-yield repos were swapped (`f2096ff`). dateutil's older commits get `six` (`3797364`).
+  - Four tool artifacts found by the measurement were fixed, each with a test: `e5ce5a9` (decorated functions called positionally), `8141fd9` (no memory addresses in rendered calls), `9bb5896` (worktree paths inside values), and `2639c78` (`not-reachable` for functions deleted at import time).
+  - Measurement docs regenerated.
+- **Verification:**
+  - `make check` passes with 121 tests.
+  - `measure.py --summary`:
+    - 96 commits: 46 checked, 49 with nothing to check, 1 env-failed.
+    - 159 functions checked.
+    - 14 findings, all reproduced.
+    - `gate: FAIL` (46 < 50, and 14 findings unlabelled).
+  - No worker left behind.
+- **Decisions and why:**
+  - SPEC §9.3's selection rule was widened with the human's agreement.
+  - `not-reachable` was added to the §6.3 reason codes.
+  - §6.7 now states the root-path and memory-address rules.
+  - I stopped changing the selection at 46 checked commits: moving it until the gate passes would weaken the gate.
+- **Deviations from the spec:** the repo list replaces four of the starting ten (`measure/repos.toml` has the history).
+- **Open issues:**
+  1. Nothing is pushed; GitHub still returns 403.
+  2. Four more checked commits are needed: add repos or raise the per-repo cap (the human's call).
+  3. The 14 findings need labels; suggestions are commented in `measure/labels.toml`.
+  4. pyparsing's `version_info.__str__` is real but noisy. The README documents `ignore` as the remedy.
+- **Quota:** not the reason for stopping.
+- **Exact next step:** the human labels the findings and chooses how to reach 50 commits. Rerun `uv run python measure/measure.py`, then `--markdown docs/MEASUREMENT.md`. Once the gate reads PASS, bump to 1.0.0.
