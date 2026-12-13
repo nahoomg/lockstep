@@ -6,7 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Prepared for 1.0.0, which waits on the launch gate (docs/MEASUREMENT.md).
+## [1.0.0] - 2026-12-13
+
+The first release. Measured on 53 commits from 10 Python libraries: 15
+differences reported, all reproduced, none a tool artifact (docs/MEASUREMENT.md).
 
 ### Added
 - `lockstep check`: runs the base and head version of every changed function in
@@ -21,3 +24,10 @@ Prepared for 1.0.0, which waits on the launch gate (docs/MEASUREMENT.md).
 - The GitHub Action, with a job summary and one sticky PR comment.
 - `[tool.lockstep]` configuration.
 - The false-alarm measurement script (`measure/`, development only).
+
+### Comparison rules worth knowing
+- Paths inside values are compared with each worker's own root replaced by
+  `<root>` and its working directory by `<cwd>`, and memory addresses dropped
+  from reprs.
+- Decorated functions are called with positional arguments.
+- A function deleted or rebound at import time is skipped as `not-reachable`.

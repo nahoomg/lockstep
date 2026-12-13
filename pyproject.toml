@@ -1,6 +1,6 @@
 [project]
 name = "pytest-lockstep"
-version = "0.1.0"
+version = "1.0.0"
 description = "Check that a pure refactor changed nothing: run the old and new version of every changed Python function on the same generated inputs"
 readme = "README.md"
 requires-python = ">=3.12"
