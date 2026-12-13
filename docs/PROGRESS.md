@@ -67,3 +67,36 @@ Append one entry per session, newest at the bottom. Keep each entry short and fa
   4. pyparsing's `version_info.__str__` is real but noisy. The README documents `ignore` as the remedy.
 - **Quota:** not the reason for stopping.
 - **Exact next step:** the human labels the findings and chooses how to reach 50 commits. Rerun `uv run python measure/measure.py`, then `--markdown docs/MEASUREMENT.md`. Once the gate reads PASS, bump to 1.0.0.
+
+### 2026-12-13 — Phase 8: gate and 1.0.0 — session 1 (continued)
+- **Done:**
+  - tomlkit (1 of 10 commits checkable) was replaced by w3lib, chosen before measuring it (`c3b97f6`).
+  - A fifth tool artifact, the worker's cwd inside values, was fixed with a test (`2276c22`).
+  - A full clean rerun with one Lockstep version gave: 96 commits, 53 checked, 200 functions checked, 15 findings, all reproduced.
+  - Labels and docs: `2057ee3`.
+  - The release: `b91301e`, bumping to 1.0.0 (`__version__`, `pyproject.toml`, `uv.lock`, `## [1.0.0] - 2026-12-13`).
+  - One upstream issue drafted for w3lib in `measure/out/issues/` (git-ignored, per PLAN), not filed.
+- **Verification:**
+  - `make check` passes with 122 tests.
+  - `measure.py --summary` ends `gate: PASS (labels by Claude, not reviewed by a human)`.
+  - `uv build` gives `pytest_lockstep-1.0.0` with the demo fixture and `py.typed`.
+  - The wheel in a fresh venv runs `lockstep demo` and exits 0.
+  - The release-notes awk extracts the 1.0.0 section.
+- **Decisions and why:**
+  - The owner said "finish it", so Claude labelled the 15 findings, all `real`, with a reason each.
+  - `labels.toml` records `labelled_by = "Claude"`, and the gate line and MEASUREMENT.md say the labels are unreviewed. SPEC §9.3 wants a human, so the PLAN task stays unticked until one reviews them.
+  - Values now have the worker's cwd replaced by `<cwd>` (§6.7 updated).
+- **Deviations from the spec:**
+  - Labels by Claude, not a human.
+  - Five of the ten starting repos were replaced (history in `measure/repos.toml`).
+- **Open issues:**
+  1. Nothing is pushed: GitHub returns 403 for this session.
+  2. The human reviews the labels and sets `labelled_by = "human"`.
+  3. Still manual:
+     - the PyPI pending publisher
+     - the `pypi` GitHub environment
+     - the playground repo and AC10.4
+     - the demo GIF
+     - the `v1.0.0` tag push
+- **Quota:** not the reason for stopping.
+- **Exact next step:** restore GitHub access and push `claude/eloquent-dijkstra-k0fuye`, then watch CI on 3.12–3.15. Then the human reviews the labels, adds the PyPI pending publisher, merges, tags `v1.0.0` and pushes the tag.

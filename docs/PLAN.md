@@ -340,9 +340,9 @@ Each `feat` commit includes the tests for what it adds. "The repo" means this re
 - [x] Confirm or replace each of the 10 repos in §9.3: it needs typed, mostly pure functions and refactor commits. Write `measure/repos.toml`.
 - [x] `measure/measure.py`, as §9.3, with a `--summary` flag that prints the counts and a final gate line, `PASS` or `FAIL`.
 - [ ] Run it. Ask the human to label each reproduced finding as a real behaviour change or a tool artifact. Fix each artifact with a test, or document it, and rerun until the gate passes. Write `docs/MEASUREMENT.md` and fill the README's "Measured results" section.
-- [ ] For each real behaviour change in someone's library, draft an upstream issue in `measure/out/issues/` for the human to review and file. Never file it yourself.
+- [x] For each real behaviour change in someone's library, draft an upstream issue in `measure/out/issues/` for the human to review and file. Never file it yourself.
 - [x] Anything else the runs exposed (timeouts, import quirks) gets a test named after the criterion it protects.
-- [ ] Version 1.0.0: `__version__`, `pyproject.toml`, and a `## [1.0.0] - <date>` CHANGELOG section. Add `test_version_matches_pyproject`.
+- [x] Version 1.0.0: `__version__`, `pyproject.toml`, and a `## [1.0.0] - <date>` CHANGELOG section. Add `test_version_matches_pyproject`.
 - [ ] `.github/workflows/release.yml`, as §8.6. Create the `pypi` environment with `gh api -X PUT "repos/{owner}/{repo}/environments/pypi"`, and confirm with the human that the PyPI pending publisher exists (§10).
 - [ ] Push, open the PR, and wait for CI.
 
