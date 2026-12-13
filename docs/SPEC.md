@@ -403,7 +403,7 @@ All reasons a function can be skipped, as used in reports:
 **6.6.4 Pickling.** The parent pickles each example. A `pickle.PicklingError`, `TypeError` or `AttributeError` rejects it with `hypothesis.reject()` and counts it as `unpicklable`.
 
 ### 6.7 What counts as the same behaviour
-The worker builds a canonical tree of each value, so live objects never cross between processes:
+The worker builds a canonical tree of each value, so live objects never cross between processes. In every string, repr and exception message, the worker's own root path is replaced by `<root>`: base and head run from different worktrees, so a value holding a path inside the tree (`__file__`, a captured frame) would otherwise differ for that reason alone. Memory addresses (` at 0x7f…`) are dropped from reprs for the same reason.
 
 | Value | Canonical form |
 |---|---|

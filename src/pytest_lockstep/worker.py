@@ -121,7 +121,7 @@ class Worker:
             sandbox.disarm()
             bad = ("unpicklable", f"{type(exc).__name__}: {_short(exc)}")
             return {"ok": True, "outcome": bad, "mutated": None, "seconds": 0.0}
-        before = _tree_or_none((args, kwargs))
+        before = _tree_or_none((args, kwargs), self.root)
         random.seed(0)
         numpy = sys.modules.get("numpy")
         if numpy is not None:
@@ -146,13 +146,14 @@ class Worker:
         except sandbox.SideEffectBlocked:
             pass
         except BaseException as exc:
-            outcome = ("raise", canon.qualified_name(type(exc)), _short(exc))
+            message = canon.strip_root(_short(exc), canon.root_forms(self.root))
+            outcome = ("raise", canon.qualified_name(type(exc)), message)
         seconds = time.perf_counter() - start
         mutated: Any = None
         try:
             if returned:
-                outcome = ("return", canon.canonical(result))
-            after = _tree_or_none((args, kwargs))
+                outcome = ("return", canon.canonical(result, root=self.root))
+            after = _tree_or_none((args, kwargs), self.root)
             if after != before:
                 mutated = after
         except canon.TooLarge as exc:
@@ -168,9 +169,9 @@ class Worker:
         return {"ok": True, "outcome": outcome, "mutated": mutated, "seconds": seconds}
 
 
-def _tree_or_none(value: object) -> Any:
+def _tree_or_none(value: object, root: str | None = None) -> Any:
     try:
-        return canon.canonical(value)
+        return canon.canonical(value, root=root)
     except canon.TooLarge:
         return ("too-large",)
 

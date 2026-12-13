@@ -9,8 +9,10 @@ from __future__ import annotations
 import dataclasses
 import enum
 import math
+import os
 import re
 import types
+from pathlib import Path
 from typing import Any
 
 MAX_DEPTH = 50
@@ -87,12 +89,39 @@ def _public_attrs(value: object) -> list[tuple[str, object]] | None:
     return sorted((k, v) for k, v in names.items() if not k.startswith("_"))
 
 
+ROOT_PLACEHOLDER = "<root>"
+
+
+def root_forms(root: str | None) -> tuple[str, ...]:
+    """The spellings of a worker's root to replace, longest first."""
+    if not root:
+        return ()
+    forms = {root.rstrip(os.sep), os.path.realpath(root)}
+    # Only absolute, non-trivial paths: never rewrite "/" or a relative name.
+    usable = (f for f in forms if Path(f).is_absolute() and len(f) > 1)
+    return tuple(sorted(usable, key=len, reverse=True))
+
+
+def strip_root(text: str, forms: tuple[str, ...]) -> str:
+    """Replace the worker's own root in a string: base and head run from different
+    worktrees, so a value holding a path (`__file__`, a captured frame) would differ
+    for that reason alone."""
+    for form in forms:
+        if form in text:
+            text = text.replace(form, ROOT_PLACEHOLDER)
+    return text
+
+
 class _Builder:
-    def __init__(self, max_depth: int, max_nodes: int) -> None:
+    def __init__(self, max_depth: int, max_nodes: int, root: str | None = None) -> None:
         self.max_depth = max_depth
         self.max_nodes = max_nodes
         self.nodes = 0
         self.path: set[int] = set()
+        self.roots = root_forms(root)
+
+    def _repr(self, value: object) -> str:
+        return strip_root(safe_repr(value), self.roots)
 
     def build(self, value: object, depth: int = 0) -> Any:
         self.nodes += 1
@@ -113,11 +142,11 @@ class _Builder:
         if isinstance(value, complex):
             return ("complex", self.build(value.real, depth + 1), self.build(value.imag, depth + 1))
         if isinstance(value, str):
-            return str(value)
+            return strip_root(str(value), self.roots) if self.roots else str(value)
         if isinstance(value, bytes | bytearray | memoryview):
             return bytes(value)
         if isinstance(value, _OPAQUE):
-            return ("repr", qualified_name(type(value)), safe_repr(value))
+            return ("repr", qualified_name(type(value)), self._repr(value))
         ident = id(value)
         if ident in self.path:
             return ("cycle",)
@@ -147,7 +176,7 @@ class _Builder:
             try:
                 pairs = list(value.items())  # type: ignore[attr-defined]
             except Exception:
-                return ("repr", qualified_name(tp), safe_repr(value))
+                return ("repr", qualified_name(tp), self._repr(value))
             return ("dict", [[self.build(k, d), self.build(v, d)] for k, v in pairs])
         if dataclasses.is_dataclass(value) and not isinstance(value, type):
             fields = [
@@ -159,12 +188,15 @@ class _Builder:
         attrs = _public_attrs(value)
         if attrs is not None:
             return ("obj", qualified_name(tp), [[k, self.build(v, d)] for k, v in attrs])
-        return ("repr", qualified_name(tp), safe_repr(value))
+        return ("repr", qualified_name(tp), self._repr(value))
 
 
-def canonical(value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES) -> Any:
-    """The canonical tree of a value. Raises TooLarge past ``max_nodes``."""
-    return _Builder(max_depth, max_nodes).build(value)
+def canonical(
+    value: object, max_depth: int = MAX_DEPTH, max_nodes: int = MAX_NODES, root: str | None = None
+) -> Any:
+    """The canonical tree of a value. Raises TooLarge past ``max_nodes``. Strings and
+    reprs have ``root`` (the worker's tree) replaced by ``<root>``."""
+    return _Builder(max_depth, max_nodes, root).build(value)
 
 
 def _floats(a: Any, b: Any, rel_tol: float) -> bool:

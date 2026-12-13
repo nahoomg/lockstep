@@ -253,3 +253,35 @@ def test_ac4_2_wrapped_function_called_positionally(tmp_path: Path, no_orphans: 
     """
     result = by_key(run_check(tmp_path, base, head, max_examples=50))["mod.m:group"]
     assert result.status == "same", result.difference
+
+
+def test_ac4_2_worktree_paths_in_values_are_not_a_change(
+    tmp_path: Path, no_orphans: list[int]
+) -> None:
+    """Base and head run from different worktrees, so a value holding a path inside
+    the tree (`__file__`, a captured frame) differed for that reason alone. Found in
+    the measurement (pyparsing b34efe6, match_previous_expr)."""
+    base = """
+        class Located:
+            def __init__(self, n: int) -> None:
+                self.n = n
+                self.filename = __file__
+
+            def __repr__(self) -> str:
+                return f"Located(n={self.n}, filename={self.filename!r})"
+
+        def locate(n: int) -> Located:
+            return Located(n)
+
+        def where(n: int) -> str:
+            raise ValueError(f"{n} at {__file__}")
+    """
+    head = base.replace("return Located(n)", "made = Located(n)\n            return made")
+    head = head.replace(
+        'raise ValueError(f"{n} at {__file__}")',
+        'msg = f"{n} at {__file__}"\n            raise ValueError(msg)',
+    )
+    rep = run_check(tmp_path, base, head, max_examples=20, exceptions="exact")
+    results = by_key(rep)
+    assert results["mod.m:locate"].status == "same", results["mod.m:locate"].difference
+    assert results["mod.m:where"].status == "same", results["mod.m:where"].difference
