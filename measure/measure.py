@@ -107,8 +107,10 @@ def venv_for(repo: dict[str, Any], src: Path) -> Path:
     target = f"{src}[{','.join(extras)}]" if extras else str(src)
     # Not editable: an editable install would put a finder for the clone on the
     # path of both workers (SPEC §6.4).
+    # `packages`: dependencies older commits need but HEAD dropped (dateutil: six).
+    targets = [target, *repo.get("packages", []), str(LOCKSTEP)]
     proc = run(
-        ["uv", "pip", "install", "-q", "--python", str(python), target, str(LOCKSTEP)],
+        ["uv", "pip", "install", "-q", "--python", str(python), *targets],
         timeout=1200,
     )
     if proc.returncode:

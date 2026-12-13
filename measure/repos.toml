@@ -1,7 +1,8 @@
 # Repositories for the false-alarm measurement (SPEC §9.3).
 #
 # Each entry: `name` (the cache directory), `url`, optional `extras` to install,
-# and optional `paths` (import roots, as in [tool.lockstep] paths).
+# optional `packages` (dependencies older commits need but HEAD dropped), and
+# optional `paths` (import roots, as in [tool.lockstep] paths).
 #
 # History of this list:
 # - Dec 12, 2026: the §9.3 starting list. Its selection rule (subjects starting
@@ -45,6 +46,7 @@ url = "https://github.com/executablebooks/markdown-it-py"
 [[repo]]
 name = "dateutil"
 url = "https://github.com/dateutil/dateutil"
+packages = ["six"]  # dropped at HEAD; every picked commit before that imports it
 
 [[repo]]
 name = "tomlkit"
