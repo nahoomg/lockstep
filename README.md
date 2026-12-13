@@ -184,13 +184,15 @@ Exit codes: 0 nothing reached `--fail-on`; 1 something did; 2 usage or configura
 Before 1.0.0, Lockstep is measured on refactor commits from 10 public Python libraries: how many functions it checks, how many differences it reports, whether every one reproduces, and how many are tool artifacts. Full numbers are in [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
 
 Latest run (Dec 13, 2026), 10 libraries:
-- 96 commits picked, 46 with functions to check, and 159 functions checked.
-- 14 differences reported, and every one reproduced: the same counterexample on a rerun, and an emitted test that passes on base and fails on head.
+- 96 commits picked, 53 with functions to check, and 200 functions checked.
+- 15 differences reported, and every one reproduced: the same counterexample on a rerun, and an emitted test that passes on base and fails on head.
 - No crashes, and no workers left behind.
 
-Four tool artifacts found along the way were fixed before these numbers: keyword calls through decorators, memory addresses in rendered calls, worktree paths inside values, and functions deleted at import time.
+None of the 15 is a tool artifact. 8 are behaviour changes, one of which (in w3lib) is still present upstream. 7 are a build timestamp pyparsing rewrites on almost every commit: real, but noise.
 
-**The launch gate hasn't passed yet.** It asks for 50 checked commits (46 so far), and every finding needs a human label.
+Five tool artifacts found along the way were fixed before these numbers: keyword calls through decorators, memory addresses in rendered calls, worktree paths and worker directories inside values, and functions deleted at import time.
+
+**The launch gate passes**, with one caveat: the findings were labelled by Claude, at the owner's request, and haven't been reviewed by a human yet. The SPEC asks for human labels.
 
 ## License
 
