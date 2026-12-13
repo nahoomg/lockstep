@@ -139,15 +139,27 @@ def _is_source(path: str) -> bool:
     )
 
 
-def pick_commits(src: Path, today: dt.date) -> list[tuple[str, str, str]]:
-    """Up to 10 commits from the last 24 months (§9.3 step 2), most recent first in
-    each tier, filled in tier order:
+def changes_a_function(python: Path, src: Path, sha: str) -> bool:
+    """Whether `lockstep scan` finds an existing function the commit changed (git only:
+    nothing is imported). Keeps version bumps and constant-only edits out of tier 3."""
+    proc = run([*lockstep(python), "scan", "--base", f"{sha}^", "--head", sha, "--json"], cwd=src)
+    try:
+        entries = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return False
+    return any(e["status"] in ("changed", "dependent") for e in entries)
+
+
+def pick_commits(python: Path, src: Path, today: dt.date) -> list[tuple[str, str, str]]:
+    """Up to 10 commits from the last 24 months (§9.3 step 2) that change an existing
+    library function (per `lockstep scan`), most recent first in each tier, filled in
+    tier order:
 
     1. ``subject``: the subject starts with "refactor";
     2. ``wording``: the subject says simplify, clean up, tidy, extract, inline, rename,
        restructure, reorganise or deduplicate;
-    3. ``source-only``: the commit changes library ``.py`` files and no tests, the
-       usual shape of a change meant to keep behaviour.
+    3. ``source-only``: the commit changes no tests, the usual shape of a change
+       meant to keep behaviour.
     """
     since = (today - dt.timedelta(days=WINDOW_DAYS)).isoformat()
     out = git(
@@ -168,19 +180,21 @@ def pick_commits(src: Path, today: dt.date) -> list[tuple[str, str, str]]:
     tiers = (
         ("subject", lambda r: REFACTOR.match(r[1])),
         ("wording", lambda r: WORDING.search(r[1])),
-        (
-            "source-only",
-            lambda r: any(map(_is_source, r[2])) and not any(map(_is_test, r[2])),
-        ),
+        ("source-only", lambda r: not any(map(_is_test, r[2]))),
     )
     seen: set[str] = set()
     for tier, matches in tiers:
-        for row in rows:
+        for sha, subject, files in rows:
             if len(picked) >= MAX_COMMITS:
                 return picked
-            if row[0] not in seen and matches(row):
-                seen.add(row[0])
-                picked.append((row[0], row[1], tier))
+            if (
+                sha not in seen
+                and matches((sha, subject, files))
+                and any(map(_is_source, files))
+                and changes_a_function(python, src, sha)
+            ):
+                seen.add(sha)
+                picked.append((sha, subject, tier))
     return picked
 
 
@@ -286,7 +300,8 @@ def reproduce(python: Path, src: Path, name: str, sha: str, f: dict[str, Any]) -
 
 def run_test(python: Path, src: Path, rev: str, test: Path) -> int:
     """Run an emitted test against a detached worktree of `rev`, outside the repo's config."""
-    tree = CACHE / "worktrees" / f"{src.name}-{git(src, 'rev-parse', '--short', rev).strip()}"
+    # One folder per repo: repos run in parallel, and each removes its own at the end.
+    tree = CACHE / "worktrees" / src.name / git(src, "rev-parse", "--short", rev).strip()
     if not tree.exists():
         git(src, "worktree", "add", "-q", "--detach", str(tree), rev)
     roots = [tree / "src"] if (tree / "src").is_dir() else [tree]
@@ -314,12 +329,12 @@ def measure_repo(repo: dict[str, Any], today: dt.date) -> dict[str, Any]:
         log(f"[{name}] setup failed: {exc}")
         return {"url": repo["url"], "setup": f"failed: {exc}", "commits": []}
     commits = []
-    for sha, subject, tier in pick_commits(src, today):
+    for sha, subject, tier in pick_commits(python, src, today):
         log(f"[{name}] {sha[:7]} {subject[:60]}")
         result = check_commit(python, src, name, sha)
         commits.append({"sha": sha, "subject": subject, "tier": tier, **result})
         log(f"[{name}] {sha[:7]} -> {result['status']}")
-    shutil.rmtree(CACHE / "worktrees", ignore_errors=True)
+    shutil.rmtree(CACHE / "worktrees" / name, ignore_errors=True)
     run(["git", "-C", str(src), "worktree", "prune"])
     return {"url": repo["url"], "head": head, "setup": "ok", "commits": commits}
 
